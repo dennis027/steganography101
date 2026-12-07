@@ -4,25 +4,54 @@ A platform for authorised users to hide encrypted data in digital media,
 analyse suspicious media for hidden content, and manage the resulting forensic
 evidence and reports.
 
-> **Status:** Phase 0 (research & technical blueprint) complete. No application
-> code yet. See the [Phase 0 report](docs/phase-0/00-phase-0-report.md).
+## Status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Research, requirements, architecture, container spec, threat model | ✅ [report](docs/phase-0/00-phase-0-report.md) |
+| 0.5 | Monorepo, Docker stack, settings, logging, CI | ✅ [report](docs/phases/phase-0.5.md) |
+| 1 | Image LSB engine, container v1, capacity, quality metrics, CLI | ✅ [report](docs/phases/phase-1.md) |
+| 2 | Argon2id + AES-256-GCM, stealth profile, compression | ✅ [report](docs/phases/phase-2.md) |
+| 3 | File payloads, type detection, payload policy | ✅ [report](docs/phases/phase-3.md) |
+| 3.5 | Vertical slice: auth, roles, audit chain, API, web UI, E2E | ✅ [report](docs/phases/phase-3.5.md) |
+| 4 | Keyed/matching/k-bit/adaptive LSB, DCT & DWT QIM, comparison dashboard | ✅ [report](docs/phases/phase-4.md) |
+| 5 | Audio (WAV) steganography | Planned |
+| 6 | Statistical steganalysis (chi-square, RS, SPA) | Planned |
+| 7 | ML steganalysis | Planned |
+| 8 | Error correction, container v2, robustness matrix | Planned |
+| 10 | Cases, evidence, chain of custody, reports | Planned |
+| 9 | Video steganography | Planned |
+| 11–13 | Polish, hardening, deployment | Planned |
+
+Features that are not built yet appear in the UI with a **Planned** label and are never simulated.
+
+## Quick start (development)
+```bash
+make env                 # generates .env with random secrets
+make up                  # http://localhost:8080
+docker compose exec -e UMBRA_DEMO_PASSWORD='choose-one' api python manage.py seed_users
+```
+Tests: `make test-engine`, `make test-backend`, `docker compose exec frontend npx ng test --watch=false`,
+`docker compose --profile e2e run --rm e2e` (Phase 3.5 flow) and
+`docker compose --profile e2e run --rm e2e python phase4_test.py`.
+
+The engine also works standalone: `pip install -e engine && umbra --help`
+(`algorithms`, `capacity`, `embed`, `extract`, `compare`).
 
 ## Documentation
 
 | Document | Purpose |
 |---|---|
-| [Phase 0 report](docs/phase-0/00-phase-0-report.md) | Summary, key decisions, open questions |
-| [Research](docs/phase-0/01-research.md) | Steganography & steganalysis technical study |
 | [Requirements](docs/phase-0/02-requirements.md) | Functional / non-functional requirements |
 | [Architecture](docs/phase-0/03-architecture.md) | System design, stack justification, repo layout |
 | [Payload container spec](docs/phase-0/04-payload-container-spec.md) | Embedded binary format |
-| [Database design](docs/phase-0/05-database-design.md) | Schema |
 | [API design](docs/phase-0/06-api-design.md) | REST API |
 | [Security & threat model](docs/phase-0/07-security-architecture-and-threat-model.md) | Threats, controls, crypto design |
 | [Testing strategy](docs/phase-0/08-testing-strategy.md) | How correctness is established |
-| [Roadmap](docs/phase-0/09-roadmap.md) | Phases and completion criteria |
+| [ADRs](docs/adr/README.md) | Architecture decisions |
+| [Algorithms](docs/algorithms/) | One note per algorithm, with measured results |
 
-## Planned stack
+## Stack
 Python engine (NumPy, SciPy, Pillow, PyWavelets, cryptography, argon2-cffi) ·
 Django + DRF · Celery + Redis · PostgreSQL · Angular · Nginx · Docker Compose.
 

@@ -53,3 +53,35 @@ def test_capacity_never_overpromises(cov):
     assume(rep.carrier_bytes >= sum(rep.overhead_bytes.values()))
     payload = pipeline.Payload(ContentType.FILE, b"\xaa" * rep.usable_bytes, None)
     pipeline.embed(cov, payload, SEQ, with_ssim=False)  # must not raise
+
+
+@st.composite
+def audio_covers(draw):
+    from umbra.audio.io import LoadedAudio
+
+    frames = draw(st.integers(300, 3000))
+    ch = draw(st.integers(1, 3))
+    bits = draw(st.sampled_from([8, 16, 24]))
+    seed = draw(st.integers(0, 2**32 - 1))
+    rng = np.random.default_rng(seed)
+    if bits == 8:
+        s = rng.integers(0, 256, (frames, ch), dtype=np.uint8)
+    elif bits == 16:
+        s = rng.integers(-32768, 32768, (frames, ch), dtype=np.int16)
+    else:
+        s = rng.integers(-(2**23), 2**23, (frames, ch)).astype(np.int32)
+    return LoadedAudio(s, 8000, bits)
+
+
+@settings(max_examples=100, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(cov=audio_covers(), data=st.data())
+def test_audio_roundtrip_any_payload_that_fits(cov, data):
+    from umbra.audio.io import load_wav, save_wav
+
+    rep = pipeline.capacity_report(cov, "audio.wav.lsb.v1")
+    assume(rep.usable_bytes > 0)
+    payload_bytes = data.draw(st.binary(min_size=0, max_size=rep.usable_bytes))
+    payload = pipeline.Payload(ContentType.FILE, payload_bytes, None)
+    res = pipeline.embed(cov, payload, "audio.wav.lsb.v1")
+    assert res.quality.max_abs_change <= 1
+    assert pipeline.extract(load_wav(save_wav(res.stego))).data == payload_bytes

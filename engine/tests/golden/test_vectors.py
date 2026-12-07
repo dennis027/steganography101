@@ -84,3 +84,20 @@ def test_qim_golden_stego_decodes(algo_id, fixture):
     """Float rounding may differ across BLAS builds, so QIM pins decoding of stored stego images."""
     stego = load_image((GOLDEN_DIR / fixture).read_bytes())
     assert np.array_equal(get_algorithm(algo_id).extract_bits(stego.pixels, 700), _algo_bits())
+
+
+# --- Audio (Phase 5): sample layout and canonical WAV writer --------------------------------
+AUDIO_WAV_SHA256 = {
+    "audio.wav.lsb.v1": "681cc325ce51caef2e2104ee9d738f54b4ef12db0352a5b6b12a64463de15b0b",
+    "audio.wav.lsb.random.v1": "0eacf441c8f45205fd798bd7e3c8a3b4c3c363c1ddd54938794b6bced91ced89",
+}
+
+
+@pytest.mark.parametrize("algo_id", sorted(AUDIO_WAV_SHA256))
+def test_audio_layouts(algo_id):
+    from umbra.audio.io import LoadedAudio, save_wav
+
+    s = (np.arange(8000, dtype=np.int64).reshape(4000, 2) * 7919 % 65536 - 32768).astype(np.int16)
+    out = get_algorithm(algo_id).embed_bits(s, _algo_bits(), GOLDEN_KEY)
+    wav = save_wav(LoadedAudio(out, 8000, 16))
+    assert hashlib.sha256(wav).hexdigest() == AUDIO_WAV_SHA256[algo_id]

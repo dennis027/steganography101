@@ -215,7 +215,7 @@ def capacity_report(
             stored_payload_bytes if stored_payload_bytes is not None else len(payload.data)
         )
         frame = payload_bytes + sum(overhead.values())
-        util = round(100.0 * payload_bytes / usable, 4) if usable else float("inf")
+        util = round(100.0 * payload_bytes / usable, 4) if usable else None  # JSON-safe
         rate = round(frame * 8 / max(1, image.carrier.size), 6)
         fits = frame <= carrier_bytes
     warnings = list(image.warnings)

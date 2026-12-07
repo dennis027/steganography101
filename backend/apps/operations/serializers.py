@@ -36,6 +36,44 @@ class MediaAlgorithmMixin:
         return attrs
 
 
+def _validate_ecc(attrs):  # type: ignore[no-untyped-def]
+    if attrs.get("ecc", "none") == "none":
+        return
+    if attrs.get("profile") == "stealth":
+        raise serializers.ValidationError(
+            {"ecc": "Error correction is available with the marked profile only."})
+    if _keyed(attrs.get("algorithm")):
+        raise serializers.ValidationError(
+            {"ecc": "Error correction is not available for keyed algorithms."})
+
+
+class RobustnessRequestSerializer(serializers.Serializer):
+    cover = serializers.FileField()
+    payload_bytes = serializers.IntegerField(min_value=16, max_value=4096, default=128)
+    algorithms = serializers.ListField(child=AlgorithmField(), required=False, allow_empty=True,
+                                       max_length=32)
+    ecc_levels = serializers.ListField(
+        child=serializers.ChoiceField(choices=["none", "low", "medium", "high"]),
+        required=False, max_length=4)
+    attacks = serializers.ListField(child=serializers.CharField(max_length=32), required=False,
+                                    max_length=32)
+
+    def validate_algorithms(self, value):  # type: ignore[no-untyped-def]
+        if any(not a.startswith("image.") for a in value):
+            raise serializers.ValidationError("Only image algorithms are supported.")
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("Duplicate algorithm.")
+        return value
+
+    def validate_attacks(self, value):  # type: ignore[no-untyped-def]
+        from umbra.robustness import ATTACKS
+
+        unknown = sorted(set(value) - set(ATTACKS))
+        if unknown:
+            raise serializers.ValidationError(f"Unknown attack: {', '.join(unknown)}")
+        return value
+
+
 class CapacityRequestSerializer(MediaAlgorithmMixin, serializers.Serializer):
     cover = serializers.FileField()
     algorithm = AlgorithmField(required=False, allow_null=True, default=None)
@@ -44,9 +82,12 @@ class CapacityRequestSerializer(MediaAlgorithmMixin, serializers.Serializer):
     payload_filename = serializers.CharField(required=False, allow_blank=True, max_length=255)
     encrypted = serializers.BooleanField(default=False)
     profile = serializers.ChoiceField(choices=["marked", "stealth"], default="marked")
+    ecc = serializers.ChoiceField(choices=["none", "low", "medium", "high"], default="none")
 
     def validate(self, attrs):  # type: ignore[no-untyped-def]
-        return self._media_algorithm(attrs)
+        attrs = self._media_algorithm(attrs)
+        _validate_ecc(attrs)
+        return attrs
 
 
 class EmbedRequestSerializer(MediaAlgorithmMixin, serializers.Serializer):
@@ -59,6 +100,7 @@ class EmbedRequestSerializer(MediaAlgorithmMixin, serializers.Serializer):
                                      max_length=1024, write_only=True)
     profile = serializers.ChoiceField(choices=["marked", "stealth"], default="marked")
     compress = serializers.BooleanField(default=True)
+    ecc = serializers.ChoiceField(choices=["none", "low", "medium", "high"], default="none")
 
     def validate(self, attrs):  # type: ignore[no-untyped-def]
         attrs = self._media_algorithm(attrs)
@@ -71,6 +113,7 @@ class EmbedRequestSerializer(MediaAlgorithmMixin, serializers.Serializer):
         if _keyed(attrs["algorithm"]) and not attrs.get("password"):
             raise serializers.ValidationError(
                 {"password": "This algorithm derives its embedding positions from a password."})
+        _validate_ecc(attrs)
         return attrs
 
 

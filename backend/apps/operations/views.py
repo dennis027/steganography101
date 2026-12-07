@@ -29,9 +29,6 @@ from .services.stego import CoverUpload
 
 # Not yet implemented: listed so the UI can label them "Planned" (never selectable).
 PLANNED_ALGORITHMS: list[dict] = [
-    {"id": "image.ecc.rs.v2", "name": "Reed–Solomon protected embedding", "media": "image",
-     "domain": "any", "status": "planned", "phase": 8,
-     "summary": "Container v2 with error correction for robustness to mild processing."},
     {"id": "video.frame.lsb.v1", "name": "Lossless video frame LSB", "media": "video",
      "domain": "spatial", "status": "planned", "phase": 9,
      "summary": "Frame-level embedding in lossless (FFV1) video."},
@@ -66,7 +63,7 @@ class CapacityView(APIView):
                                  d["algorithm"], d.get("payload_bytes"), d["encrypted"],
                                  Profile(d["profile"]), payload_kind=d["payload_kind"],
                                  payload_filename=d.get("payload_filename") or "payload.bin",
-                                 media=self.media)
+                                 media=self.media, ecc=d["ecc"])
         return Response(out)
 
 
@@ -93,7 +90,7 @@ class EmbedView(APIView):
             request, _cover(d["cover"], "cover", self.media), d["algorithm"],
             text=d.get("text"), payload_data=payload_data, payload_filename=payload_name,
             password=d.get("password") or None, profile=Profile(d["profile"]),
-            compress=d["compress"], media=self.media,
+            compress=d["compress"], media=self.media, ecc=d["ecc"],
         )
         return Response(out, status=201)
 
@@ -114,6 +111,40 @@ class ExtractView(APIView):
                                 d.get("algorithm"), password=d.get("password") or None,
                                 profile=profile, media=self.media)
         return Response(out)
+
+
+class RobustnessView(APIView):
+    """Queue a robustness matrix for an image cover. 202 + operation; poll /operations/{id}."""
+
+    permission_classes = [IsOperator]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "stego"
+
+    def post(self, request: Request) -> Response:
+        from rest_framework import status as http
+
+        from .serializers import RobustnessRequestSerializer
+        from .services import robustness
+
+        ser = RobustnessRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        cover = _cover(d["cover"], "cover")
+        op = robustness.submit(request, cover.data, cover.filename, {
+            "payload_bytes": d["payload_bytes"], "algorithms": d.get("algorithms") or [],
+            "ecc_levels": d.get("ecc_levels") or ["none", "high"],
+            "attacks": d.get("attacks") or []})
+        op.refresh_from_db()
+        return Response(OperationSerializer(op).data, status=http.HTTP_202_ACCEPTED)
+
+
+class AttacksView(APIView):
+    def get(self, request: Request) -> Response:
+        from umbra.codec.ecc import LEVELS
+        from umbra.robustness import ATTACKS
+
+        return Response({"attacks": [{"id": k, "label": v[0]} for k, v in ATTACKS.items()],
+                         "ecc_levels": [{"id": k, "parity_bytes": v} for k, v in LEVELS.items()]})
 
 
 class AudioCapacityView(CapacityView):

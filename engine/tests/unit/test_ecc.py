@@ -217,3 +217,13 @@ def test_attacks_preserve_dtype_and_channels():
     for name, (_, fn) in ATTACKS.items():
         out = fn(px, np.random.default_rng(0))
         assert out.dtype == np.uint8 and out.shape[2] == px.shape[2], name
+
+
+def test_zero_usable_capacity_is_json_safe():
+    import json
+
+    tiny = load_image(encode(natural_like(16, 16, 3, seed=1)))
+    rep = pipeline.capacity_report(tiny, "image.dct.luma.qim.v1",
+                                   pipeline.Payload.from_text("x"))
+    assert rep.usable_bytes == 0 and rep.fits is False and rep.utilisation_pct is None
+    json.dumps(rep.to_dict(), allow_nan=False)

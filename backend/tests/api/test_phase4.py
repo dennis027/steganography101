@@ -28,7 +28,9 @@ def test_algorithms_endpoint_lists_all_phase4_algorithms(client_for):
 def test_embed_extract_every_algorithm(client_for, algo_id):
     c = client_for("operator")
     resp = c.post("/api/v1/stego/image/embed",
-                  {"cover": upload(png_bytes(96, 96)), "text": "phase four", "password": "pw",
+                  {"cover": upload(png_bytes(*((256, 256) if algo_id == "image.dct.luma.qim.v1"
+                                                else (96, 96)))),
+                   "text": "phase four", "password": "pw",
                    "algorithm": algo_id}, format="multipart")
     assert resp.status_code == 201, resp.json()
     dl = c.get(f"/api/v1/files/{resp.json()['stego_file']['id']}/download")
@@ -54,7 +56,7 @@ def test_keyed_algorithm_without_password_is_a_field_error(client_for):
 def test_compare_all_algorithms(client_for):
     c = client_for("operator")
     resp = c.post("/api/v1/stego/image/compare",
-                  {"cover": upload(png_bytes(96, 96)), "text": "compare all of them",
+                  {"cover": upload(png_bytes(256, 256)), "text": "compare all of them",
                    "password": "pw"}, format="multipart")
     assert resp.status_code == 200, resp.json()
     body = resp.json()

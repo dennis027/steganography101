@@ -88,7 +88,8 @@ def _succeed(op: Operation, summary: dict[str, Any]) -> None:
 
 def capacity(user: Any, cover: CoverUpload, algorithm_id: str, payload_bytes: int | None,
              encrypted: bool, profile: Profile, *, payload_kind: str = "file",
-             payload_filename: str = "payload.bin", media: str = "image") -> dict[str, Any]:
+             payload_filename: str = "payload.bin", media: str = "image",
+             ecc: str = "none") -> dict[str, Any]:
     img = _load(cover.data, media)
     payload = None
     if payload_bytes is not None:
@@ -98,7 +99,8 @@ def capacity(user: Any, cover: CoverUpload, algorithm_id: str, payload_bytes: in
             payload = pipeline.Payload.from_file(b"", payload_filename)
     try:
         rep = pipeline.capacity_report(img, algorithm_id, payload, encrypted=encrypted,
-                                       profile=profile, stored_payload_bytes=payload_bytes)
+                                       profile=profile, stored_payload_bytes=payload_bytes,
+                                       ecc=None if ecc == "none" else ecc)
     except UmbraError as exc:
         raise engine_problem(exc) from None
     return {"capacity": rep.to_dict(), "image": _image_props(img)}
@@ -116,6 +118,7 @@ def embed(
     profile: Profile,
     compress: bool,
     media: str = "image",
+    ecc: str = "none",
 ) -> dict[str, Any]:
     user = request.user
     img = _load(cover.data, media)
@@ -124,14 +127,14 @@ def embed(
     else:
         assert payload_data is not None
         payload = pipeline.Payload.from_file(payload_data, payload_filename)
-    params = {"profile": profile.value, "compress": compress,
+    params = {"profile": profile.value, "compress": compress, "ecc": ecc,
               "content_type": payload.content_type.name}
     op = _start(_KINDS[media][0], user, algorithm_id, params, encrypted=bool(password))
     try:
         detected = pipeline.validate_payload(payload,
                                              max_bytes=settings.UMBRA_MAX_PAYLOAD_BYTES)
         result = pipeline.embed(img, payload, algorithm_id, password=password, profile=profile,
-                                compress=compress)
+                                compress=compress, ecc=None if ecc == "none" else ecc)
     except UmbraError as exc:
         raise _fail(op, exc, request, "stego.embed") from None
     finally:
@@ -158,6 +161,8 @@ def embed(
             "compressed": result.compressed,
             "encrypted": result.encrypted,
             "profile": result.profile.value,
+            "ecc": ecc,
+            "ecc_nsym": result.ecc_nsym,
             "warnings": result.warnings,
             "cover_file_id": str(cover_file.id),
             "stego_file_id": str(stego_file.id),
@@ -165,7 +170,7 @@ def embed(
         _succeed(op, summary)
     audit.record("stego.embed", request=request, object_type="operation", object_id=op.id,
                  details={"algorithm": algorithm_id, "profile": profile.value, "media": media,
-                          "encrypted": result.encrypted, "compressed": result.compressed,
+                          "ecc": ecc, "encrypted": result.encrypted, "compressed": result.compressed,
                           "content_type": payload.content_type.name,
                           "payload_bytes": len(payload.data),
                           "payload_sha256": result.payload_sha256,
@@ -212,6 +217,8 @@ def extract(
             "size_bytes": len(res.data),
             "sha256": res.sha256,
             "integrity_verified": res.integrity_verified,
+            "container_version": res.container_version,
+            "ecc_corrections": res.ecc_corrections,
         }
         summary = dict(out)
         summary.pop("operation_id")
@@ -237,6 +244,8 @@ def extract(
     audit.record("stego.extract", request=request, object_type="operation", object_id=op.id,
                  details={"algorithm": res.algorithm, "profile": res.profile.value, "media": media,
                           "encrypted": res.encrypted, "content_type": res.content_type.name,
+                          "container_version": res.container_version,
+                          "ecc_corrections": res.ecc_corrections,
                           "payload_sha256": res.sha256, "stego_sha256": stego_file.sha256})
     return out
 

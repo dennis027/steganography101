@@ -1,0 +1,12 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("algorithms", views.AlgorithmsView.as_view()),
+    path("stego/image/capacity", views.CapacityView.as_view()),
+    path("stego/image/embed", views.EmbedView.as_view()),
+    path("stego/image/extract", views.ExtractView.as_view()),
+    path("operations", views.OperationListView.as_view()),
+    path("operations/<uuid:operation_id>", views.OperationDetailView.as_view()),
+]

@@ -1,0 +1,58 @@
+"""Authorisation matrix (threat model §5): every endpoint × every role."""
+
+import pytest
+
+from tests.conftest import png_bytes, upload
+
+ANON, ADMIN, INV, OP, AUD, NONE = None, "admin", "investigator", "operator", "auditor", "norole"
+ALL = [ANON, ADMIN, INV, OP, AUD, NONE]
+
+
+def _embed_body():
+    return {"cover": upload(png_bytes()), "text": "x"}
+
+
+def _extract_body():
+    return {"stego": upload(png_bytes())}
+
+
+def _capacity_body():
+    return {"cover": upload(png_bytes())}
+
+
+# (method, path, body factory, roles allowed)
+MATRIX = [
+    ("get", "/api/v1/auth/me", None, {ADMIN, INV, OP, AUD, NONE}),
+    ("get", "/api/v1/algorithms", None, {ADMIN, INV, OP, AUD, NONE}),
+    ("post", "/api/v1/stego/image/capacity", _capacity_body, {INV, OP}),
+    ("post", "/api/v1/stego/image/embed", _embed_body, {OP}),
+    ("post", "/api/v1/stego/image/extract", _extract_body, {INV, OP}),
+    ("get", "/api/v1/operations", None, {ADMIN, INV, OP, AUD, NONE}),
+    ("get", "/api/v1/audit", None, {ADMIN, AUD}),
+    ("get", "/api/v1/audit/verify", None, {ADMIN, AUD}),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ALL)
+@pytest.mark.parametrize(("method", "path", "body", "allowed"), MATRIX,
+                         ids=[f"{m.upper()} {p}" for m, p, _, _ in MATRIX])
+def test_authz_matrix(client_for, role, method, path, body, allowed):
+    c = client_for(role)
+    kwargs = {"format": "multipart"} if body else {}
+    resp = getattr(c, method)(path, body() if body else None, **kwargs)
+    if role is None:
+        assert resp.status_code in (401, 403), resp.status_code
+    elif role in allowed:
+        assert resp.status_code not in (401, 403), (role, resp.status_code, resp.content[:200])
+    else:
+        assert resp.status_code == 403, (role, resp.status_code)
+
+
+@pytest.mark.django_db
+def test_denials_are_audited(client_for):
+    from apps.audit.models import AuditLogEntry
+
+    client_for(AUD).post("/api/v1/stego/image/embed", _embed_body(), format="multipart")
+    entry = AuditLogEntry.objects.get(action="authz.denied")
+    assert entry.outcome == "DENIED" and entry.actor_label == "auditor"

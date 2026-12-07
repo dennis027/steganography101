@@ -1,4 +1,5 @@
-import { TOOL_TABS, filenameFrom } from './tools';
+import { filenameFrom } from '../../shared/download';
+import { TOOL_TABS } from './tools';
 import { countZeroWidth } from './text-stego';
 
 describe('forensic tools helpers', () => {

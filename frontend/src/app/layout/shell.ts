@@ -3,7 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
+import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
+import { SearchHit } from '../core/models';
 import { MODULES, ModuleDef } from '../core/modules';
 import { ThemeService } from '../core/theme.service';
 import { Icon } from '../shared/icon';
@@ -50,9 +52,9 @@ const PARENT: Record<string, string> = { evidence: 'cases' };
             <app-icon [name]="collapsed() ? 'expand' : 'collapse'" />
           </button>
           <div class="title" data-testid="page-title">{{ title() }}</div>
-          <button class="search" type="button" (click)="openPalette()" aria-label="Search modules (Ctrl+K)">
+          <button class="search" type="button" (click)="openPalette()" aria-label="Search (Ctrl+K)">
             <app-icon name="search" [size]="17" />
-            <span>Search modules and pages…</span>
+            <span>Search modules and records…</span>
             <kbd>Ctrl K</kbd>
           </button>
           <span class="spacer"></span>
@@ -79,15 +81,16 @@ const PARENT: Record<string, string> = { evidence: 'cases' };
 
     @if (paletteOpen()) {
       <div class="overlay" (click)="closePalette()"></div>
-      <div class="palette" role="dialog" aria-modal="true" aria-label="Go to module">
+      <div class="palette" role="dialog" aria-modal="true" aria-label="Search">
         <div class="pal-input">
           <app-icon name="search" />
-          <input #paletteInput type="search" [ngModel]="query()" (ngModelChange)="query.set($event); cursor.set(0)"
-                 (keydown)="paletteKey($event)" placeholder="Type a module name…" aria-label="Search modules"
+          <input #paletteInput type="search" [ngModel]="query()" (ngModelChange)="onQuery($event)"
+                 (keydown)="paletteKey($event)" placeholder="Search modules and records…" aria-label="Search"
                  role="combobox" aria-controls="palette-list" [attr.aria-activedescendant]="'pal-' + cursor()" />
           <kbd>Esc</kbd>
         </div>
         <ul id="palette-list" role="listbox">
+          @if (results().length) { <li class="sect" role="presentation">Modules</li> }
           @for (m of results(); track m.path; let i = $index) {
             <li [id]="'pal-' + i" role="option" [attr.aria-selected]="i === cursor()" [class.on]="i === cursor()"
                 (mouseenter)="cursor.set(i)" (click)="go(m)">
@@ -95,8 +98,22 @@ const PARENT: Record<string, string> = { evidence: 'cases' };
               <span class="cell"><strong>{{ m.label }}</strong><span>{{ m.description }}</span></span>
               <span class="muted small">{{ m.group }}</span>
             </li>
-          } @empty { <li class="none muted">No module matches “{{ query() }}”.</li> }
+          }
+          @if (hits().length) { <li class="sect" role="presentation">Records</li> }
+          @for (h of hits(); track h.type + h.id; let j = $index) {
+            <li [id]="'pal-' + (results().length + j)" role="option" [attr.aria-selected]="results().length + j === cursor()"
+                [class.on]="results().length + j === cursor()" (mouseenter)="cursor.set(results().length + j)"
+                (click)="goHit(h)" [attr.data-testid]="'hit-' + h.type">
+              <span class="pal-icon"><app-icon [name]="hitIcon[h.type]" /></span>
+              <span class="cell"><strong>{{ h.title }}</strong><span>{{ h.subtitle }}</span></span>
+              <span class="muted small">{{ hitLabel[h.type] }}</span>
+            </li>
+          }
+          @if (!results().length && !hits().length) {
+            <li class="none muted">{{ searching() ? 'Searching…' : 'Nothing matches “' + query() + '”.' }}</li>
+          }
         </ul>
+        <div class="pal-foot muted small">Search modules, case and evidence numbers, titles, filenames, operation ids and SHA-256 prefixes.</div>
       </div>
     }
   `,
@@ -153,6 +170,8 @@ const PARENT: Record<string, string> = { evidence: 'cases' };
     li .cell span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pal-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--bg-3); color: var(--accent-text); flex: none; }
     li.none { cursor: default; padding: 16px; }
+    li.sect { cursor: default; padding: 10px 12px 4px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-2); }
+    .pal-foot { padding: 8px 16px 10px; border-top: 1px solid var(--line); }
 
     @media (max-width: 1100px) { .who, .search span, .search kbd { display: none; } .search { flex: 0 0 40px; padding: 0; justify-content: center; } }
     @media (max-width: 900px) {
@@ -172,6 +191,13 @@ export class Shell {
   protected readonly cursor = signal(0);
   private readonly url = signal(this.router.url);
   private readonly paletteInput = viewChild<ElementRef<HTMLInputElement>>('paletteInput');
+  private readonly api = inject(ApiService);
+  protected readonly hits = signal<SearchHit[]>([]);
+  protected readonly searching = signal(false);
+  protected readonly hitIcon: Record<SearchHit['type'], string> = { case: 'cases', evidence: 'file', operation: 'history' };
+  protected readonly hitLabel: Record<SearchHit['type'], string> = { case: 'Case', evidence: 'Evidence', operation: 'Operation' };
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  private searchSeq = 0;
 
   constructor() {
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed(inject(DestroyRef)))
@@ -229,7 +255,22 @@ export class Shell {
     }
   }
 
+  onQuery(q: string): void {
+    this.query.set(q);
+    this.cursor.set(0);
+    clearTimeout(this.searchTimer);
+    const term = q.trim();
+    if (term.length < 2) { this.hits.set([]); this.searching.set(false); return; }
+    this.searching.set(true);
+    const seq = ++this.searchSeq;
+    this.searchTimer = setTimeout(() => this.api.search(term).subscribe({
+      next: (r) => { if (seq === this.searchSeq) { this.hits.set(r.results); this.searching.set(false); } },
+      error: () => { if (seq === this.searchSeq) { this.hits.set([]); this.searching.set(false); } },
+    }), 220);
+  }
+
   openPalette(): void {
+    this.hits.set([]);
     this.query.set('');
     this.cursor.set(0);
     this.paletteOpen.set(true);
@@ -241,19 +282,25 @@ export class Shell {
   }
 
   paletteKey(e: KeyboardEvent): void {
-    const n = this.results().length;
+    const n = this.results().length + this.hits().length;
     if (e.key === 'Escape') { this.closePalette(); return; }
     if (e.key === 'ArrowDown') { e.preventDefault(); this.cursor.set(n ? (this.cursor() + 1) % n : 0); }
     if (e.key === 'ArrowUp') { e.preventDefault(); this.cursor.set(n ? (this.cursor() - 1 + n) % n : 0); }
     if (e.key === 'Enter') {
-      const m = this.results()[this.cursor()];
-      if (m) this.go(m);
+      const i = this.cursor(), mods = this.results();
+      if (i < mods.length) this.go(mods[i]);
+      else if (this.hits()[i - mods.length]) this.goHit(this.hits()[i - mods.length]);
     }
   }
 
   go(m: ModuleDef): void {
     this.closePalette();
     this.router.navigate(['/' + m.path]);
+  }
+
+  goHit(h: SearchHit): void {
+    this.closePalette();
+    this.router.navigateByUrl(h.link);
   }
 
   private readCollapsed(): boolean {

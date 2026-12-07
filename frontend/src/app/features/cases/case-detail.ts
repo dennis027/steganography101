@@ -1,3 +1,4 @@
+import { ExportButton } from '../../shared/export-button';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,7 +21,7 @@ type Tab = 'evidence' | 'findings' | 'reports' | 'members';
 
 @Component({
   selector: 'app-case-detail',
-  imports: [DatePipe, FormsModule, RouterLink, Dropzone, ProblemAlert],
+  imports: [DatePipe, FormsModule, RouterLink, Dropzone, ProblemAlert, ExportButton],
   template: `
     @if (c(); as c) {
       <div class="panel-header">
@@ -72,6 +73,8 @@ type Tab = 'evidence' | 'findings' | 'reports' | 'members';
             </form>
           }
           <div class="panel" [class.span]="!write()">
+            <div class="panel-header"><h3>Evidence register</h3>
+              @if (evidence().length) { <app-export-button [path]="'/cases/' + id() + '/evidence.csv'" testId="export-evidence" /> }</div>
             @if (!evidence().length) { <div class="muted">No evidence registered.</div> }
             @else {
               <table class="data">

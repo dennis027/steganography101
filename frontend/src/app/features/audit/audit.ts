@@ -1,3 +1,4 @@
+import { ExportButton } from '../../shared/export-button';
 import { DatePipe, JsonPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,11 +8,12 @@ import { shortHash } from '../../shared/format';
 
 @Component({
   selector: 'app-audit',
-  imports: [DatePipe, JsonPipe, FormsModule],
+  imports: [DatePipe, JsonPipe, FormsModule, ExportButton],
   template: `
     <div class="panel-header"><div><h1>Audit Log</h1>
       <div class="muted">Append-only, SHA-256 hash-chained record of every security-relevant action.</div></div>
-      <button class="btn" (click)="verify()" [disabled]="verifying()">{{ verifying() ? 'Verifying…' : 'Verify chain integrity' }}</button>
+      <div class="row"><app-export-button path="/audit/export.csv" [params]="filters()" />
+      <button class="btn" (click)="verify()" [disabled]="verifying()">{{ verifying() ? 'Verifying…' : 'Verify chain integrity' }}</button></div>
     </div>
     @if (verification(); as v) {
       <div class="alert" [class.ok]="v.valid" [class.danger]="!v.valid" role="status">
@@ -65,12 +67,16 @@ export class Audit {
 
   constructor() { this.load(); }
 
-  protected load(): void {
+  protected filters(): Record<string, string> {
     const p: Record<string, string> = {};
     if (this.action) p['action'] = this.action;
     if (this.actor) p['actor'] = this.actor;
     if (this.outcome) p['outcome'] = this.outcome;
-    this.api.audit(p).subscribe((r) => { this.entries.set(r.results); this.next.set(r.next); });
+    return p;
+  }
+
+  protected load(): void {
+    this.api.audit(this.filters()).subscribe((r) => { this.entries.set(r.results); this.next.set(r.next); });
   }
   protected more(): void {
     const n = this.next();

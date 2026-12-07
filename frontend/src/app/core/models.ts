@@ -354,3 +354,5 @@ export interface AppNotification {
   id: string; level: 'info' | 'success' | 'warning' | 'critical'; category: string; title: string; body: string;
   link: string; created_at: string; read_at: string | null;
 }
+
+export interface SearchHit { type: 'case' | 'evidence' | 'operation'; id: string; title: string; subtitle: string; link: string }

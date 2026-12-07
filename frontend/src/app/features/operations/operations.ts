@@ -1,3 +1,4 @@
+import { ExportButton } from '../../shared/export-button';
 import { DatePipe, JsonPipe } from '@angular/common';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,10 +9,11 @@ import { bytes } from '../../shared/format';
 
 @Component({
   selector: 'app-operations',
-  imports: [RouterLink, DatePipe, FormsModule],
+  imports: [RouterLink, DatePipe, FormsModule, ExportButton],
   template: `
     <div class="panel-header"><div><h1>Operations History</h1>
-      <div class="muted">Every embedding and extraction, with file hashes and outcomes. Passwords are never recorded.</div></div></div>
+      <div class="muted">Every embedding and extraction, with file hashes and outcomes. Passwords are never recorded.</div></div>
+      <app-export-button path="/operations/export.csv" [params]="filters()" /></div>
     <div class="panel">
       <div class="row filters">
         <label class="field">Kind
@@ -53,11 +55,15 @@ export class Operations {
 
   constructor() { this.load(); }
 
-  protected load(): void {
+  protected filters(): Record<string, string> {
     const params: Record<string, string> = {};
     if (this.kind) params['kind'] = this.kind;
     if (this.status) params['status'] = this.status;
-    this.api.operations(params).subscribe((p) => { this.ops.set(p.results); this.next.set(p.next); });
+    return params;
+  }
+
+  protected load(): void {
+    this.api.operations(this.filters()).subscribe((p) => { this.ops.set(p.results); this.next.set(p.next); });
   }
 
   protected more(): void {

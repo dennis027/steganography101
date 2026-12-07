@@ -4,6 +4,7 @@ import { ApiService } from '../../core/api.service';
 import {
   BitPlaneResult, DiffResult, ElaResult, HiddenFinding, HiddenResult, MetadataResult, Problem } from '../../core/models';
 import { blobProblem, toProblem } from '../../core/problem';
+import { filenameFrom, saveBlob } from '../../shared/download';
 import { Dropzone } from '../../shared/dropzone';
 import { bytes } from '../../shared/format';
 import { FileHashes, hashBytes } from '../../shared/hash';
@@ -23,20 +24,6 @@ export const TOOL_TABS: { id: ToolTab; label: string; blurb: string }[] = [
 
 const FINDING_CLS: Record<string, string> = { high: 'danger', medium: 'warn', info: 'info', ok: 'ok' };
 
-/** Trigger a browser download of a blob the server marked as an attachment. */
-function save(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export function filenameFrom(disposition: string | null, fallback: string): string {
-  const m = /filename="([^"]+)"/.exec(disposition ?? '');
-  return m ? m[1] : fallback;
-}
 
 @Component({
   selector: 'app-tools',
@@ -254,7 +241,7 @@ export class Tools {
   readonly hashKeys: (keyof FileHashes)[] = ['md5', 'sha1', 'sha256', 'sha512'];
   readonly maxBytes = 50 * 1024 * 1024;
   readonly bytes = bytes;
-  readonly save = save;
+  readonly save = saveBlob;
 
   readonly tab = signal<ToolTab>('metadata');
   readonly file = signal<File | null>(null);
@@ -360,7 +347,7 @@ export class Tools {
           const name = filenameFrom(r.headers.get('Content-Disposition'), 'clean.png');
           const removed = (r.headers.get('X-Umbra-Removed') ?? '').split('; ').filter((x) => x);
           this.scrubbed.set({ blob, name, size: blob.size, before, removed });
-          save(blob, name);
+          saveBlob(blob, name);
           this.busy.set(false);
         },
         error: async (e: unknown) => { this.problem.set(await blobProblem(e)); this.busy.set(false); },
@@ -375,7 +362,7 @@ export class Tools {
     this.busy.set(true);
     this.api.toolBlob('carve', fd).subscribe({
       next: (r) => {
-        save(r.body!, filenameFrom(r.headers.get('Content-Disposition'), `carved-${this.hex(f.offset)}.bin`));
+        saveBlob(r.body!, filenameFrom(r.headers.get('Content-Disposition'), `carved-${this.hex(f.offset)}.bin`));
         this.busy.set(false);
       },
       error: async (e: unknown) => { this.problem.set(await blobProblem(e)); this.busy.set(false); },

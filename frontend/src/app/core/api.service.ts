@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
   CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
-  TextEmbedResult, TextExtractResult, AppNotification } from './models';
+  TextEmbedResult, TextExtractResult, AppNotification, SearchHit } from './models';
 
 const API = '/api/v1';
 
@@ -78,6 +78,15 @@ export class ApiService {
   }
   downloadUrl(id: string): string {
     return `${API}/files/${id}/download`;
+  }
+
+  /** CSV exports (`/operations/export.csv`, `/audit/export.csv`, `/cases/{id}/evidence.csv`). */
+  exportCsv(path: string, params: Record<string, string> = {}): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${API}${path}`, { params: new HttpParams({ fromObject: params }), responseType: 'blob',
+      observe: 'response' });
+  }
+  search(q: string): Observable<{ query: string; results: SearchHit[] }> {
+    return this.http.get<{ query: string; results: SearchHit[] }>(`${API}/search`, { params: { q } });
   }
 
   // ---- Notifications ----

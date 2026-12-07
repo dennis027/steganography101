@@ -364,6 +364,8 @@ def scan_hidden(data: bytes) -> dict[str, Any]:
             if i < 0:
                 break
             start = i + 1
+            if any(f.offset == i for f in findings):
+                continue  # already reported as the trailing-data finding at this offset
             if kind == "jpeg" and fmt == "JPEG" and end is not None and i < end:
                 where, note = "inside", "Inside the image structure: usually the EXIF thumbnail."
             else:

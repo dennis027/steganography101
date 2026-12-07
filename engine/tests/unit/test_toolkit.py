@@ -109,7 +109,9 @@ def test_scan_finds_appended_zip_and_carves_it():
     r = tk.scan_hidden(img + z)
     trailing = [f for f in r["findings"] if f["where"] == "trailing"]
     assert trailing and trailing[0]["offset"] == len(img)
-    zf = next(f for f in r["findings"] if f["kind"] == "zip")
+    assert [f["offset"] for f in r["findings"]].count(len(img)) == 1  # not double-reported
+    assert "ZIP" in trailing[0]["label"]
+    zf = trailing[0]
     carved = tk.carve(img + z, zf["offset"], zf["length"])
     assert zipfile.ZipFile(io.BytesIO(carved)).read("hidden.txt") == b"the payload"
     assert tk.scan_hidden(img)["findings"] == []

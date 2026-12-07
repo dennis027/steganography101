@@ -64,7 +64,8 @@ def test_hidden_scan_and_inert_carve(client_for):
     c = client_for("investigator")
     data = png_bytes(seed=5) + _zip()
     r = c.post("/api/v1/tools/hidden", {"file": upload(data)}, format="multipart")
-    f = next(x for x in r.json()["findings"] if x["kind"] == "zip")
+    f = next(x for x in r.json()["findings"] if x["where"] == "trailing")
+    assert "ZIP" in f["label"]
     r = c.post("/api/v1/tools/carve", {"file": upload(data), "offset": str(f["offset"]),
                                        "length": str(f["length"])}, format="multipart")
     assert r.status_code == 200 and r["Content-Type"] == "application/octet-stream"

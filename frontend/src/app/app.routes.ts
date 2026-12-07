@@ -1,0 +1,43 @@
+import { Component } from '@angular/core';
+import { RouterLink, Routes } from '@angular/router';
+import { authGuard, roleGuard } from './core/guards';
+import { MODULES } from './core/modules';
+
+@Component({
+  selector: 'app-forbidden',
+  imports: [RouterLink],
+  template: `<div class="panel" style="max-width:560px"><span class="badge danger">403</span><h1>Not permitted</h1>
+    <p class="muted">Your role does not grant access to this module. The attempt has not changed anything.</p>
+    <a routerLink="/dashboard" class="btn">Back to dashboard</a></div>`,
+})
+class Forbidden {}
+
+const planned = MODULES.filter((m) => m.status === 'planned').map((m) => ({
+  path: m.path,
+  loadComponent: () => import('./features/planned/planned').then((x) => x.Planned),
+  data: { modulePath: m.path },
+}));
+
+export const routes: Routes = [
+  { path: 'login', loadComponent: () => import('./features/login/login').then((m) => m.Login) },
+  {
+    path: '',
+    loadComponent: () => import('./layout/shell').then((m) => m.Shell),
+    canActivate: [authGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard) },
+      { path: 'stego/embed', canActivate: [roleGuard('OPERATOR')],
+        loadComponent: () => import('./features/stego-image/embed').then((m) => m.Embed) },
+      { path: 'stego/extract', canActivate: [roleGuard('OPERATOR', 'INVESTIGATOR')],
+        loadComponent: () => import('./features/stego-image/extract').then((m) => m.Extract) },
+      { path: 'operations', loadComponent: () => import('./features/operations/operations').then((m) => m.Operations) },
+      { path: 'operations/:id', loadComponent: () => import('./features/operations/operations').then((m) => m.OperationDetail) },
+      { path: 'audit', canActivate: [roleGuard('AUDITOR', 'ADMIN')],
+        loadComponent: () => import('./features/audit/audit').then((m) => m.Audit) },
+      { path: 'forbidden', component: Forbidden },
+      ...planned,
+      { path: '**', redirectTo: 'dashboard' },
+    ],
+  },
+];

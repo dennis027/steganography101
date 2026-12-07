@@ -1,0 +1,47 @@
+import { Role } from './models';
+
+/** Single source of truth for navigation and feature availability (FR-WEB-02).
+ *  A module that is not implemented is marked 'planned' and its route shows an
+ *  honest status page instead of a non-working UI. */
+export interface ModuleDef {
+  path: string;
+  label: string;
+  group: 'Overview' | 'Steganography' | 'Analysis' | 'Forensics' | 'Administration';
+  status: 'available' | 'planned';
+  phase: string;
+  roles: Role[] | 'any';
+  description: string;
+}
+
+export const MODULES: ModuleDef[] = [
+  { path: 'dashboard', label: 'Dashboard', group: 'Overview', status: 'available', phase: '3.5', roles: 'any',
+    description: 'Activity overview.' },
+  { path: 'stego/embed', label: 'Image Steganography', group: 'Steganography', status: 'available', phase: '1–3',
+    roles: ['OPERATOR'], description: 'Hide encrypted text or files inside PNG/BMP images.' },
+  { path: 'stego/extract', label: 'Image Extraction', group: 'Steganography', status: 'available', phase: '1–3',
+    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify hidden payloads.' },
+  { path: 'stego/algorithms', label: 'Advanced Algorithms', group: 'Steganography', status: 'planned', phase: '4',
+    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Pseudorandom, adaptive, DCT and DWT embedding with quality comparison.' },
+  { path: 'stego/audio', label: 'Audio Steganography', group: 'Steganography', status: 'planned', phase: '5',
+    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'LSB embedding in PCM WAV audio.' },
+  { path: 'stego/video', label: 'Video Steganography', group: 'Steganography', status: 'planned', phase: '9',
+    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Frame-based embedding with lossless FFV1 output.' },
+  { path: 'analysis', label: 'Steganalysis', group: 'Analysis', status: 'planned', phase: '6',
+    roles: ['INVESTIGATOR', 'OPERATOR'], description: 'Chi-square, RS, SPA and LSB statistics with evidence-based verdicts.' },
+  { path: 'ml', label: 'ML Analysis', group: 'Analysis', status: 'planned', phase: '7',
+    roles: ['INVESTIGATOR'], description: 'Probabilistic classifiers trained on a controlled dataset.' },
+  { path: 'cases', label: 'Cases & Evidence', group: 'Forensics', status: 'planned', phase: '10',
+    roles: ['INVESTIGATOR', 'AUDITOR'], description: 'Evidence registration, chain of custody and findings.' },
+  { path: 'reports', label: 'Reports', group: 'Forensics', status: 'planned', phase: '10',
+    roles: ['INVESTIGATOR', 'AUDITOR'], description: 'PDF/JSON forensic reports.' },
+  { path: 'operations', label: 'Operations History', group: 'Forensics', status: 'available', phase: '3.5',
+    roles: 'any', description: 'Every embed/extract operation with hashes and outcomes.' },
+  { path: 'audit', label: 'Audit Log', group: 'Administration', status: 'available', phase: '3.5',
+    roles: ['AUDITOR', 'ADMIN'], description: 'Hash-chained, append-only activity log.' },
+  { path: 'settings', label: 'System Settings', group: 'Administration', status: 'planned', phase: '11',
+    roles: ['ADMIN'], description: 'Users, roles and limits.' },
+];
+
+export function moduleFor(path: string): ModuleDef | undefined {
+  return MODULES.find((m) => m.path === path);
+}

@@ -1,0 +1,73 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import {
+  AlgorithmInfo, AuditEntry, ChainVerification, EmbedResponse, ExtractResponse, Operation, Page, User,
+} from './models';
+
+const API = '/api/v1';
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+
+  csrf(): Observable<{ csrfToken: string }> {
+    return this.http.get<{ csrfToken: string }>(`${API}/auth/csrf`);
+  }
+  login(username: string, password: string): Observable<User> {
+    return this.http.post<User>(`${API}/auth/login`, { username, password });
+  }
+  logout(): Observable<void> {
+    return this.http.post<void>(`${API}/auth/logout`, {});
+  }
+  me(): Observable<User> {
+    return this.http.get<User>(`${API}/auth/me`);
+  }
+
+  algorithms(): Observable<{ algorithms: AlgorithmInfo[] }> {
+    return this.http.get<{ algorithms: AlgorithmInfo[] }>(`${API}/algorithms`);
+  }
+
+  capacity(form: FormData): Observable<any> {
+    return this.http.post(`${API}/stego/image/capacity`, form);
+  }
+  embed(form: FormData): Observable<EmbedResponse> {
+    return this.http.post<EmbedResponse>(`${API}/stego/image/embed`, form);
+  }
+  extract(form: FormData): Observable<ExtractResponse> {
+    return this.http.post<ExtractResponse>(`${API}/stego/image/extract`, form);
+  }
+
+  operations(params: Record<string, string> = {}, cursorUrl?: string): Observable<Page<Operation>> {
+    if (cursorUrl) return this.http.get<Page<Operation>>(this.relative(cursorUrl));
+    return this.http.get<Page<Operation>>(`${API}/operations`, { params: new HttpParams({ fromObject: params }) });
+  }
+  operation(id: string): Observable<Operation> {
+    return this.http.get<Operation>(`${API}/operations/${id}`);
+  }
+
+  fileBlob(id: string): Observable<Blob> {
+    return this.http.get(`${API}/files/${id}/download`, { responseType: 'blob' });
+  }
+  downloadUrl(id: string): string {
+    return `${API}/files/${id}/download`;
+  }
+
+  audit(params: Record<string, string> = {}, cursorUrl?: string): Observable<Page<AuditEntry>> {
+    if (cursorUrl) return this.http.get<Page<AuditEntry>>(this.relative(cursorUrl));
+    return this.http.get<Page<AuditEntry>>(`${API}/audit`, { params: new HttpParams({ fromObject: params }) });
+  }
+  verifyAudit(): Observable<ChainVerification> {
+    return this.http.get<ChainVerification>(`${API}/audit/verify`);
+  }
+
+  /** Cursor links come back absolute; keep requests same-origin. */
+  relative(url: string): string {
+    try {
+      const u = new URL(url, window.location.origin);
+      return u.pathname + u.search;
+    } catch {
+      return url;
+    }
+  }
+}

@@ -1,0 +1,164 @@
+// API contract types (see docs/phase-0/06-api-design.md).
+
+export type Role = 'ADMIN' | 'INVESTIGATOR' | 'OPERATOR' | 'AUDITOR';
+
+export interface User {
+  id: string;
+  username: string;
+  full_name: string;
+  email: string;
+  roles: Role[];
+}
+
+export interface Problem {
+  type: string;
+  title: string;
+  status: number;
+  code: string;
+  detail: string;
+  request_id?: string;
+  errors?: Record<string, unknown>;
+}
+
+export interface AlgorithmInfo {
+  id: string;
+  code: number;
+  name: string;
+  summary: string;
+  domain: string;
+  keyed: boolean;
+  requires_password: boolean;
+  status: 'available' | 'planned';
+  media: string;
+}
+
+export interface CapacityReport {
+  algorithm: string;
+  width: number;
+  height: number;
+  channels_used: string[];
+  bits_per_channel: number;
+  theoretical_bits: number;
+  carrier_bytes: number;
+  overhead_bytes: Record<string, number>;
+  usable_bytes: number;
+  payload_bytes: number | null;
+  utilisation_pct: number | null;
+  embedding_rate_bpc: number | null;
+  fits: boolean | null;
+  warnings: string[];
+}
+
+export interface ImageQuality {
+  mse: number;
+  psnr_db: number | null;
+  ssim: number | null;
+  changed_values: number;
+  changed_pixels: number;
+  total_values: number;
+  max_abs_change: number;
+}
+
+export interface FileRef {
+  id: string;
+  sha256: string;
+  size_bytes?: number;
+  filename?: string;
+}
+
+export interface EmbedResponse {
+  operation_id: string;
+  algorithm: string;
+  capacity: CapacityReport;
+  quality: ImageQuality;
+  frame_bytes: number;
+  payload_bytes: number;
+  payload_sha256: string;
+  payload_type: string;
+  compressed: boolean;
+  encrypted: boolean;
+  profile: 'marked' | 'stealth';
+  warnings: string[];
+  stego_file: FileRef;
+  cover_file: FileRef;
+}
+
+export interface ExtractResponse {
+  operation_id: string;
+  algorithm: string;
+  profile: 'marked' | 'stealth';
+  content_type: 'TEXT' | 'FILE';
+  encrypted: boolean;
+  compressed: boolean;
+  size_bytes: number;
+  sha256: string;
+  integrity_verified: boolean;
+  text?: string;
+  file?: {
+    id: string;
+    filename: string;
+    detected_type: string;
+    detected_label: string;
+    category: string;
+    declared_mime: string | null;
+    expires_at: string | null;
+  };
+}
+
+export interface OperationFile {
+  use: string;
+  name: string;
+  file_id: string;
+  sha256: string;
+  filename: string;
+  size_bytes: number;
+  detected_mime: string;
+}
+
+export interface Operation {
+  id: string;
+  kind: string;
+  algorithm_id: string;
+  params: Record<string, unknown>;
+  encrypted: boolean;
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
+  progress: number;
+  error_code: string;
+  error_message: string;
+  result_summary: Record<string, any>;
+  user: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  files: OperationFile[];
+}
+
+export interface Page<T> {
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface AuditEntry {
+  seq: number;
+  at: string;
+  actor_label: string;
+  actor_ip: string | null;
+  action: string;
+  object_type: string;
+  object_id: string;
+  outcome: 'SUCCESS' | 'DENIED' | 'FAILURE';
+  details: Record<string, unknown>;
+  request_id: string;
+  prev_hash: string;
+  entry_hash: string;
+}
+
+export interface ChainVerification {
+  valid: boolean;
+  entries_checked: number;
+  head_hash: string;
+  first_broken_seq: number | null;
+  reason: string;
+}

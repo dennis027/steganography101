@@ -71,11 +71,15 @@ def _succeed(op: Operation, summary: dict[str, Any]) -> None:
 
 
 def capacity(user: Any, cover: CoverUpload, algorithm_id: str, payload_bytes: int | None,
-             encrypted: bool, profile: Profile) -> dict[str, Any]:
+             encrypted: bool, profile: Profile, *, payload_kind: str = "file",
+             payload_filename: str = "payload.bin") -> dict[str, Any]:
     img = _load(cover.data)
     payload = None
     if payload_bytes is not None:
-        payload = pipeline.Payload(ContentType.FILE, b"", "payload.bin")
+        if payload_kind == "text":
+            payload = pipeline.Payload(ContentType.TEXT, b"")
+        else:
+            payload = pipeline.Payload.from_file(b"", payload_filename)
     try:
         rep = pipeline.capacity_report(img, algorithm_id, payload, encrypted=encrypted,
                                        profile=profile, stored_payload_bytes=payload_bytes)

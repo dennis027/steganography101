@@ -52,7 +52,9 @@ class CapacityView(APIView):
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         out = image_stego.capacity(request.user, _cover(d["cover"], "cover"), d["algorithm"],
-                                   d.get("payload_bytes"), d["encrypted"], Profile(d["profile"]))
+                                   d.get("payload_bytes"), d["encrypted"], Profile(d["profile"]),
+                                   payload_kind=d["payload_kind"],
+                                   payload_filename=d.get("payload_filename") or "payload.bin")
         return Response(out)
 
 

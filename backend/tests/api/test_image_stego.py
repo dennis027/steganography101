@@ -33,6 +33,11 @@ def test_capacity(client_for):
     assert cap["carrier_bytes"] == 40 * 50 * 3 // 8
     assert cap["fits"] is True
     assert resp.json()["image"]["width"] == 50
+    text = client_for("operator").post("/api/v1/stego/image/capacity",
+                                       {"cover": upload(png_bytes(40, 50)), "payload_bytes": 100,
+                                        "payload_kind": "text"}, format="multipart").json()
+    assert sum(cap["overhead_bytes"].values()) - sum(text["capacity"]["overhead_bytes"].values()) \
+        == 3 + len("payload.bin")
 
 
 @pytest.mark.django_db

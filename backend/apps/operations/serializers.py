@@ -20,6 +20,8 @@ class CapacityRequestSerializer(serializers.Serializer):
     cover = serializers.FileField()
     algorithm = AlgorithmField(default="image.lsb.sequential.v1")
     payload_bytes = serializers.IntegerField(required=False, min_value=0)
+    payload_kind = serializers.ChoiceField(choices=["text", "file"], default="file")
+    payload_filename = serializers.CharField(required=False, allow_blank=True, max_length=255)
     encrypted = serializers.BooleanField(default=False)
     profile = serializers.ChoiceField(choices=["marked", "stealth"], default="marked")
 

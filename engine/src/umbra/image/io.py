@@ -17,7 +17,7 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageFile, UnidentifiedImageError
 
 from ..core.errors import ResourceLimitExceeded, UnsupportedMedia
 
@@ -134,6 +134,9 @@ def load_image(
     if getattr(img, "n_frames", 1) > 1 and sniffed in LOSSLESS_FORMATS:
         raise UnsupportedMedia("Animated or multi-frame images are not supported")
 
+    # Pillow's truncation tolerance is a process-wide flag that other libraries flip on import
+    # (WeasyPrint sets it True). Untrusted input must never be padded silently: force it off.
+    ImageFile.LOAD_TRUNCATED_IMAGES = False
     try:
         img.load()
     except (OSError, SyntaxError, ValueError) as exc:

@@ -113,3 +113,13 @@ def test_one_bit_converted():
     Image.fromarray(natural_like(8, 8, 1)[:, :, 0]).convert("1").save(buf, format="PNG")
     img = load_image(buf.getvalue())
     assert img.channels == 1 and img.warnings
+
+
+def test_truncated_png_rejected_even_if_pillow_flag_was_flipped(monkeypatch):
+    """Another library (WeasyPrint) may set LOAD_TRUNCATED_IMAGES=True globally."""
+    from PIL import ImageFile
+
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)
+    data = encode(natural_like(64, 64, 3, seed=1))[:300]
+    with pytest.raises(UnsupportedMedia):
+        load_image(data)

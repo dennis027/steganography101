@@ -52,6 +52,9 @@ MATRIX = [
     ("get", "/api/v1/operations", None, {ADMIN, INV, OP, AUD, NONE}),
     ("get", "/api/v1/cases", None, {ADMIN, INV, AUD}),
     ("post", "/api/v1/cases", lambda: {"title": "Matrix case"}, {INV}),
+    ("get", "/api/v1/dashboard", None, {ADMIN, INV, OP, AUD, NONE}),
+    ("get", "/api/v1/admin/users", None, {ADMIN}),
+    ("get", "/api/v1/admin/system", None, {ADMIN}),
     ("get", "/api/v1/audit", None, {ADMIN, AUD}),
     ("get", "/api/v1/audit/verify", None, {ADMIN, AUD}),
 ]

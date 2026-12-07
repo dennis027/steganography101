@@ -1,8 +1,10 @@
 from django.urls import path
 
 from . import views
+from .dashboard import DashboardView
 
 urlpatterns = [
+    path("dashboard", DashboardView.as_view()),
     path("algorithms", views.AlgorithmsView.as_view()),
     path("stego/image/capacity", views.CapacityView.as_view()),
     path("stego/image/embed", views.EmbedView.as_view()),

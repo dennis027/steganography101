@@ -3,10 +3,12 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.accounts.urls import admin_urlpatterns
 from apps.common import views as common_views
 
 api_v1 = [
     path("auth/", include("apps.accounts.urls")),
+    path("admin/", include(admin_urlpatterns)),
     path("", include("apps.operations.urls")),
     path("", include("apps.media_store.urls")),
     path("", include("apps.analysis.urls")),

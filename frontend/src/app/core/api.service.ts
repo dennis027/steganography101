@@ -47,6 +47,15 @@ export class ApiService {
     return this.http.post<Operation>(`${API}/analysis/${media}`, form);
   }
 
+  robustnessOptions(): Observable<{ attacks: { id: string; label: string }[]; ecc_levels: { id: string; parity_bytes: number }[] }> {
+    return this.http.get<{ attacks: { id: string; label: string }[]; ecc_levels: { id: string; parity_bytes: number }[] }>(
+      `${API}/stego/robustness/options`);
+  }
+  /** Queue a robustness matrix; returns the QUEUED operation (202). */
+  robustness(form: FormData): Observable<Operation> {
+    return this.http.post<Operation>(`${API}/stego/image/robustness`, form);
+  }
+
   mlModels(): Observable<{ default: string; models: ModelCard[] }> {
     return this.http.get<{ default: string; models: ModelCard[] }>(`${API}/ml/models`);
   }

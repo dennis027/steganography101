@@ -72,6 +72,7 @@ export interface FileRef {
 }
 
 export interface EmbedResponse {
+  ecc_nsym?: number;
   operation_id: string;
   algorithm: string;
   capacity: CapacityReport;
@@ -115,6 +116,8 @@ export interface CompareResponse {
 }
 
 export interface ExtractResponse {
+  container_version?: number;
+  ecc_corrections?: number;
   operation_id: string;
   algorithm: string;
   profile: 'marked' | 'stealth';
@@ -250,3 +253,11 @@ export interface Classification {
   warnings: string[]; limitations: string[];
   file?: { id: string; sha256: string; filename: string };
 }
+
+export interface RobustnessCell { attack: string; recovered: boolean; error_code: string | null; ber: number | null;
+  ecc_corrections: number }
+export interface RobustnessRow { algorithm: string; name: string; ecc: string;
+  status: 'ok' | 'does_not_fit' | 'not_applicable' | 'failed'; frame_bytes: number | null; psnr_db: number | null;
+  cells: RobustnessCell[]; error_code: string | null }
+export interface RobustnessReport { payload_bytes: number; attacks: Record<string, string>; rows: RobustnessRow[];
+  warnings: string[]; image: { width: number; height: number; channels: string[] } }

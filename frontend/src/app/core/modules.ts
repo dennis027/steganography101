@@ -22,6 +22,8 @@ export const MODULES: ModuleDef[] = [
     roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify hidden payloads.' },
   { path: 'stego/compare', label: 'Algorithm Comparison', group: 'Steganography', status: 'available', phase: '4',
     roles: ['OPERATOR'], description: 'Run one payload through every algorithm: verified capacity, PSNR/SSIM, timing and difference maps.' },
+  { path: 'stego/robustness', label: 'Robustness Matrix', group: 'Steganography', status: 'available', phase: '8',
+    roles: ['OPERATOR'], description: 'Measure which algorithms and error-correction levels survive JPEG, noise, scaling and cropping.' },
   { path: 'stego/audio', label: 'Audio Steganography', group: 'Steganography', status: 'available', phase: '5',
     roles: ['OPERATOR'], description: 'Hide encrypted text or files in the sample LSBs of PCM WAV audio.' },
   { path: 'stego/audio/extract', label: 'Audio Extraction', group: 'Steganography', status: 'available', phase: '5',

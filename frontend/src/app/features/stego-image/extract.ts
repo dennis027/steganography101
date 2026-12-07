@@ -71,6 +71,9 @@ const HINTS: Record<string, string> = {
               <dt>Content</dt><dd>{{ r.content_type === 'TEXT' ? 'Text message' : 'File' }} · {{ r.size_bytes | number }} bytes</dd>
               <dt>Algorithm</dt><dd>{{ r.algorithm }} · {{ r.profile }} profile</dd>
               <dt>Protection</dt><dd>{{ r.encrypted ? 'Encrypted (authenticated)' : 'Not encrypted' }}{{ r.compressed ? ' · compressed' : '' }}</dd>
+              @if (r.container_version === 2) {
+                <dt>Error correction</dt><dd>Container v2 · {{ r.ecc_corrections }} damaged bytes repaired</dd>
+              }
               <dt>SHA-256</dt><dd class="hash">{{ r.sha256 }}</dd>
               <dt>Operation</dt><dd><a [routerLink]="['/operations', r.operation_id]">{{ r.operation_id }}</a></dd>
             </dl>

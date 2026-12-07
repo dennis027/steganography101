@@ -120,6 +120,18 @@ function strength(pw: string): { label: string; cls: string } {
           }
           <label class="check top"><input type="checkbox" [ngModel]="compress()" (ngModelChange)="compress.set($event)"
                  name="compress" /> Compress payload when it reduces size</label>
+          <label class="field top">Error correction (Reed–Solomon)
+            <select [ngModel]="ecc()" (ngModelChange)="ecc.set($event)" name="ecc" [disabled]="eccLocked()">
+              <option value="none">None (container v1)</option>
+              <option value="low">Low: 16 parity bytes per 255</option>
+              <option value="medium">Medium: 32 parity bytes per 255</option>
+              <option value="high">High: 64 parity bytes per 255</option>
+            </select></label>
+          <p class="muted small">
+            @if (eccLocked()) { Not available with keyed algorithms or the stealth profile. }
+            @else { Adds a triple-copied, RS-protected header and corrects damaged bytes. It helps only when the
+              algorithm itself survives the processing: see the <a routerLink="/stego/robustness">robustness matrix</a>. }
+          </p>
         </div>
       </section>
 
@@ -161,6 +173,7 @@ function strength(pw: string): { label: string; cls: string } {
               <dt>Operation</dt><dd><a [routerLink]="['/operations', r.operation_id]">{{ r.operation_id }}</a></dd>
               <dt>Algorithm</dt><dd>{{ r.algorithm }} · {{ r.profile }}</dd>
               <dt>Protection</dt><dd>{{ r.encrypted ? 'AES-256-GCM + Argon2id' : 'None (plaintext)' }}{{ r.compressed ? ' · zlib' : '' }}</dd>
+              <dt>Error correction</dt><dd>{{ r.ecc_nsym ? 'Reed–Solomon, ' + r.ecc_nsym + ' parity bytes per codeword (container v2)' : 'None' }}</dd>
               <dt>Payload</dt><dd>{{ fmt(r.payload_bytes) }} · {{ r.payload_type }}</dd>
               <dt>Payload SHA-256</dt><dd class="hash">{{ r.payload_sha256 }}</dd>
               <dt>Cover SHA-256</dt><dd class="hash">{{ r.cover_file.sha256 }}</dd>
@@ -223,6 +236,7 @@ export class Embed implements OnDestroy {
   protected readonly confirm = signal('');
   protected readonly profile = signal<'marked' | 'stealth'>('marked');
   protected readonly compress = signal(true);
+  protected readonly ecc = signal<'none' | 'low' | 'medium' | 'high'>('none');
 
   protected readonly capacity = signal<CapacityReport | null>(null);
   protected readonly capacityBusy = signal(false);
@@ -238,6 +252,7 @@ export class Embed implements OnDestroy {
     this.profile() === 'stealth' || !!this.selectedAlgo()?.requires_password);
   protected readonly payloadSize = computed(() =>
     this.mode() === 'text' ? new TextEncoder().encode(this.text()).length : (this.payloadFile()?.size ?? 0));
+  protected readonly eccLocked = computed(() => this.profile() === 'stealth' || !!this.selectedAlgo()?.requires_password);
   protected readonly needsPassword = computed(() => this.encrypt() || this.profile() === 'stealth');
   protected readonly pwStrength = computed(() => strength(this.password()));
   protected readonly canEmbed = computed(() => {
@@ -272,6 +287,7 @@ export class Embed implements OnDestroy {
         if (this.mode() === 'file' && this.payloadFile()) fd.append('payload_filename', this.payloadFile()!.name);
         fd.append('encrypted', String(this.needsPassword()));
         fd.append('profile', this.profile());
+        fd.append('ecc', this.eccLocked() ? 'none' : this.ecc());
         this.capacityBusy.set(true);
         return this.api.capacity(fd, this.media).pipe(catchError((e) => {
           this.capacityProblem.set(toProblem(e));
@@ -284,6 +300,7 @@ export class Embed implements OnDestroy {
     });
     effect(() => {
       this.cover(); this.algorithm(); this.payloadSize(); this.needsPassword(); this.profile(); this.mode(); this.payloadFile();
+      this.ecc();
       this.capacityTrigger.next();
     });
     effect(() => { if (this.encryptLocked()) this.encrypt.set(true); });
@@ -309,6 +326,7 @@ export class Embed implements OnDestroy {
     fd.append('algorithm', this.algorithm());
     fd.append('profile', this.profile());
     fd.append('compress', String(this.compress()));
+    fd.append('ecc', this.eccLocked() ? 'none' : this.ecc());
     if (this.mode() === 'text') fd.append('text', this.text());
     else if (this.payloadFile()) fd.append('payload_file', this.payloadFile()!);
     if (this.needsPassword()) fd.append('password', this.password());

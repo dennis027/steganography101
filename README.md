@@ -19,10 +19,8 @@ evidence and reports.
 | 6 | Statistical steganalysis (chi-square, RS, SPA), async analysis jobs, detectability | ✅ [report](docs/phases/phase-6.md) |
 | 7 | ML steganalysis: hash-pinned calibrated classifier, model card | ✅ [report](docs/phases/phase-7.md) |
 | 8 | Reed–Solomon ECC, container v2, robust luma QIM, robustness matrix | ✅ [report](docs/phases/phase-8.md) |
+| 9 | Video steganography: frame LSB with lossless FFV1 output, hardened ffmpeg handling | ✅ [report](docs/phases/phase-9.md) |
 | 10 | Cases, evidence, append-only chain of custody, typed findings, PDF/JSON reports | ✅ [report](docs/phases/phase-10.md) |
-| 8 | Error correction, container v2, robustness matrix | Planned |
-| 10 | Cases, evidence, chain of custody, reports | Planned |
-| 9 | Video steganography | Planned |
 | 11–13 | Polish, hardening, deployment | Planned |
 
 Features that are not built yet appear in the UI with a **Planned** label and are never simulated.
@@ -35,7 +33,7 @@ docker compose exec -e UMBRA_DEMO_PASSWORD='choose-one' api python manage.py see
 ```
 Tests: `make test-engine`, `make test-backend`, `docker compose exec frontend npx ng test --watch=false`,
 `docker compose --profile e2e run --rm e2e` (Phase 3.5 flow) and
-`docker compose --profile e2e run --rm e2e python phase4_test.py` (and `phase5_test.py` … `phase8_test.py`, `phase10_test.py`).
+`docker compose --profile e2e run --rm e2e python phase4_test.py` (and `phase5_test.py` … `phase10_test.py`).
 
 The engine also works standalone: `pip install -e engine && umbra --help` (PNG/BMP and WAV covers)
 (`algorithms`, `capacity`, `embed`, `extract`, `compare`).

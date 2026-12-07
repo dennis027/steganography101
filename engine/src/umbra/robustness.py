@@ -105,7 +105,7 @@ class Cell:
     attack: str
     recovered: bool
     error_code: str | None = None
-    ber: float | None = None  # raw frame bit error rate before ECC (None if geometry changed)
+    ber: float | None = None  # raw frame BER before ECC (None: positions could not be re-read)
     ecc_corrections: int = 0
 
 
@@ -191,8 +191,12 @@ def _row(cover: LoadedImage, probe: pipeline.Payload, algo_id: str, level: str,
         img = LoadedImage(attacked, None, "PNG", stego.original_mode)
         cell = Cell(name, False)
         if attacked.shape == stego.pixels.shape:
-            got = algo.extract_bits(attacked, res.frame_bytes * 8, key)
-            cell.ber = round(float(np.mean(got != ref)), 5)
+            try:
+                got = algo.extract_bits(attacked, res.frame_bytes * 8, key)
+                cell.ber = round(float(np.mean(got != ref)), 5)
+            except UmbraError:
+                # Content-adaptive positions: the attack changed which slots exist.
+                cell.ber = None
         try:
             out = pipeline.extract(img, algo.id, password=password)
             cell.recovered = out.data == probe.data and out.integrity_verified

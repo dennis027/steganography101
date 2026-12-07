@@ -227,3 +227,11 @@ def test_zero_usable_capacity_is_json_safe():
                                    pipeline.Payload.from_text("x"))
     assert rep.usable_bytes == 0 and rep.fits is False and rep.utilisation_pct is None
     json.dumps(rep.to_dict(), allow_nan=False)
+
+
+def test_adaptive_positions_lost_is_a_cell_not_a_crash():
+    rep = robustness_matrix(cover(128), payload_bytes=64,
+                            algorithms=["image.lsb.adaptive.v1"], ecc_levels=("none",),
+                            attacks=["noise2", "jpeg75"])
+    assert rep.rows[0].status == "ok" and len(rep.rows[0].cells) == 2
+    assert all(not c.recovered for c in rep.rows[0].cells)

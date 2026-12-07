@@ -47,14 +47,19 @@ export interface CapacityReport {
   embedding_rate_bpc: number | null;
   fits: boolean | null;
   warnings: string[];
+  media?: 'image' | 'audio';
+  sample_rate?: number | null;
+  duration_s?: number | null;
 }
 
+/** Image metrics; audio results carry snr_db instead of ssim/changed_pixels. */
 export interface ImageQuality {
   mse: number;
   psnr_db: number | null;
-  ssim: number | null;
+  ssim?: number | null;
+  snr_db?: number | null;
   changed_values: number;
-  changed_pixels: number;
+  changed_pixels?: number;
   total_values: number;
   max_abs_change: number;
 }

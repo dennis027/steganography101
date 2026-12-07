@@ -17,7 +17,7 @@ import { MODULES, ModuleDef } from '../core/modules';
           @for (g of groups(); track g.name) {
             <div class="group">{{ g.name }}</div>
             @for (m of g.items; track m.path) {
-              <a [routerLink]="'/' + m.path" routerLinkActive="active" class="item" [class.planned]="m.status === 'planned'">
+              <a [routerLink]="'/' + m.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: hasChildModule(m) }" class="item" [class.planned]="m.status === 'planned'">
                 <span>{{ m.label }}</span>
                 @if (m.status === 'planned') { <span class="badge planned" title="Planned for phase {{ m.phase }}">Planned</span> }
               </a>
@@ -65,6 +65,11 @@ import { MODULES, ModuleDef } from '../core/modules';
 })
 export class Shell {
   protected readonly auth = inject(AuthService);
+
+  /** e.g. stego/audio must not stay active on stego/audio/extract; others still match their detail pages. */
+  protected hasChildModule(m: ModuleDef): boolean {
+    return MODULES.some((o) => o.path.startsWith(m.path + '/'));
+  }
 
   protected readonly groups = computed(() => {
     this.auth.user();

@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, debounceTime, Subject, switchMap, catchError, of } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AlgorithmInfo, CapacityReport, EmbedResponse, Problem } from '../../core/models';
@@ -12,6 +12,9 @@ import { Dropzone } from '../../shared/dropzone';
 import { ProblemAlert } from '../../shared/problem-alert';
 import { bytes } from '../../shared/format';
 import { groupAlgorithms } from './algorithm-groups';
+import { MEDIA_UI, Media } from '../../shared/media-ui';
+import { Waveform } from '../../shared/waveform';
+import { ParsedWav, parseWav } from '../../shared/wav';
 
 type Mode = 'text' | 'file';
 
@@ -30,20 +33,28 @@ function strength(pw: string): { label: string; cls: string } {
 
 @Component({
   selector: 'app-embed',
-  imports: [FormsModule, DecimalPipe, RouterLink, Dropzone, CapacityMeter, CompareSlider, ProblemAlert],
+  imports: [FormsModule, DecimalPipe, RouterLink, Dropzone, CapacityMeter, CompareSlider, ProblemAlert, Waveform],
   template: `
     <div class="panel-header">
-      <div><h1>Image Steganography</h1>
-        <div class="muted">Hide text or a file inside a lossless PNG/BMP cover. The original cover is preserved unchanged.</div></div>
+      <div><h1>{{ ui.title }}</h1>
+        <div class="muted">{{ ui.description }}</div></div>
     </div>
 
     <div class="grid-2">
       <section class="stack">
         <div class="panel">
-          <h3>1 · Cover image</h3>
-          <app-dropzone label="Drop a PNG or BMP cover image" hint="Lossless formats only · max 40 MB"
-                        accept="image/png,image/bmp" [maxBytes]="40 * 1048576" (fileChange)="setCover($event)" />
-          @if (coverUrl()) { <img class="preview" [src]="coverUrl()" alt="Cover preview" /> }
+          <h3>1 · Cover {{ media === 'audio' ? 'audio' : 'image' }}</h3>
+          <app-dropzone [label]="ui.coverLabel" [hint]="ui.coverHint"
+                        [accept]="ui.accept" [maxBytes]="ui.maxBytes" (fileChange)="setCover($event)" />
+          @if (coverUrl()) {
+            @if (media === 'audio') {
+              <audio class="player" controls [src]="coverUrl()" aria-label="Cover audio"></audio>
+              @if (coverWav(); as w) { <app-waveform [wav]="w" /> }
+              @if (wavError()) { <p class="muted small">Waveform preview unavailable: {{ wavError() }}</p> }
+            } @else {
+              <img class="preview" [src]="coverUrl()" alt="Cover preview" />
+            }
+          }
         </div>
 
         <div class="panel">
@@ -129,14 +140,23 @@ function strength(pw: string): { label: string; cls: string } {
 
         @if (result(); as r) {
           <div class="panel">
-            <div class="panel-header"><h2>Stego image created</h2>
+            <div class="panel-header"><h2>{{ media === 'audio' ? 'Stego audio created' : 'Stego image created' }}</h2>
               <span class="badge ok">Success</span></div>
+            @if (media === 'audio') {
+            <div class="grid-4 stats">
+              <div class="stat"><div class="label">SNR</div><div class="value">{{ r.quality.snr_db === null ? '∞' : (r.quality.snr_db | number:'1.1-1') }}</div><div class="sub">dB, signal / embedding noise</div></div>
+              <div class="stat"><div class="label">PSNR</div><div class="value">{{ r.quality.psnr_db === null ? '∞' : (r.quality.psnr_db | number:'1.1-1') }}</div><div class="sub">dB re full scale</div></div>
+              <div class="stat"><div class="label">Changed samples</div><div class="value">{{ r.quality.changed_values | number }}</div><div class="sub">of {{ r.quality.total_values | number }}</div></div>
+              <div class="stat"><div class="label">Max change</div><div class="value">±{{ r.quality.max_abs_change }}</div><div class="sub">LSB steps</div></div>
+            </div>
+            } @else {
             <div class="grid-4 stats">
               <div class="stat"><div class="label">PSNR</div><div class="value">{{ r.quality.psnr_db === null ? '∞' : (r.quality.psnr_db | number:'1.1-2') }}</div><div class="sub">dB</div></div>
               <div class="stat"><div class="label">SSIM</div><div class="value">{{ r.quality.ssim | number:'1.4-4' }}</div><div class="sub">1.0 = identical</div></div>
               <div class="stat"><div class="label">Changed values</div><div class="value">{{ r.quality.changed_values | number }}</div><div class="sub">of {{ r.quality.total_values | number }}</div></div>
               <div class="stat"><div class="label">Max change</div><div class="value">±{{ r.quality.max_abs_change }}</div><div class="sub">grey levels</div></div>
             </div>
+            }
             <dl class="kv top">
               <dt>Operation</dt><dd><a [routerLink]="['/operations', r.operation_id]">{{ r.operation_id }}</a></dd>
               <dt>Algorithm</dt><dd>{{ r.algorithm }} · {{ r.profile }}</dd>
@@ -149,11 +169,22 @@ function strength(pw: string): { label: string; cls: string } {
             </dl>
             @if (!r.encrypted) { <div class="alert warn small top">The payload is not encrypted. Anyone who extracts it can read it.</div> }
             <div class="row top">
-              <a class="btn primary" [href]="downloadUrl()" download>Download stego PNG</a>
-              <a class="btn" routerLink="/stego/extract">Test extraction</a>
+              <a class="btn primary" [href]="downloadUrl()" download>Download stego {{ ui.output }}</a>
+              <a class="btn" [routerLink]="ui.extractRoute">Test extraction</a>
             </div>
           </div>
-          @if (coverUrl() && stegoUrl()) {
+          @if (media === 'audio' && stegoUrl()) {
+            <div class="panel"><h3>Listen and compare</h3>
+              <div class="grid-2">
+                <label class="field">Cover<audio class="player" controls [src]="coverUrl()"></audio></label>
+                <label class="field">Stego<audio class="player" controls [src]="stegoUrl()"></audio></label>
+              </div>
+              @if (coverWav() && stegoWav()) { <app-waveform [wav]="coverWav()" [compareTo]="stegoWav()" /> }
+              <p class="muted small">Each changed sample moved by one quantisation step (about −98 dBFS for 16-bit audio).
+                The strip shows where changes are: sequential embedding fills the start; keyed embedding spreads them out.</p>
+            </div>
+          }
+          @if (media === 'image' && coverUrl() && stegoUrl()) {
             <div class="panel"><h3>Visual comparison</h3>
               <app-compare-slider [before]="coverUrl()!" [after]="stegoUrl()!" />
               <p class="muted small">Each channel value changed by at most ±{{ r.quality.max_abs_change }} grey level(s). Zoom to inspect pixels.</p>
@@ -164,6 +195,7 @@ function strength(pw: string): { label: string; cls: string } {
     </div>
   `,
   styles: `
+    .player { width: 100%; margin: 12px 0 8px; display: block; }
     .preview { margin-top: 12px; max-width: 100%; max-height: 260px; border-radius: var(--radius); border: 1px solid var(--line); }
     .top { margin-top: 12px; display: block; }
     .row.top { display: flex; }
@@ -173,9 +205,14 @@ function strength(pw: string): { label: string; cls: string } {
 })
 export class Embed implements OnDestroy {
   private readonly api = inject(ApiService);
+  protected readonly media: Media = (inject(ActivatedRoute).snapshot.data['media'] as Media) ?? 'image';
+  protected readonly ui = MEDIA_UI[this.media];
 
   protected readonly algorithms = signal<AlgorithmInfo[]>([]);
-  protected readonly algorithm = signal('image.lsb.sequential.v1');
+  protected readonly algorithm = signal(this.ui.defaultAlgorithm);
+  protected readonly coverWav = signal<ParsedWav | null>(null);
+  protected readonly stegoWav = signal<ParsedWav | null>(null);
+  protected readonly wavError = signal('');
   protected readonly cover = signal<File | null>(null);
   protected readonly coverUrl = signal<string | null>(null);
   protected readonly mode = signal<Mode>('text');
@@ -220,7 +257,7 @@ export class Embed implements OnDestroy {
 
   constructor() {
     this.api.algorithms().subscribe({
-      next: (r) => this.algorithms.set(r.algorithms.filter((a) => a.media === 'image')),
+      next: (r) => this.algorithms.set(r.algorithms.filter((a) => a.media === this.media)),
     });
     this.sub = this.capacityTrigger.pipe(
       debounceTime(250),
@@ -236,7 +273,7 @@ export class Embed implements OnDestroy {
         fd.append('encrypted', String(this.needsPassword()));
         fd.append('profile', this.profile());
         this.capacityBusy.set(true);
-        return this.api.capacity(fd).pipe(catchError((e) => {
+        return this.api.capacity(fd, this.media).pipe(catchError((e) => {
           this.capacityProblem.set(toProblem(e));
           return of(null);
         }));
@@ -257,6 +294,11 @@ export class Embed implements OnDestroy {
     this.cover.set(f);
     this.coverUrl.set(f ? URL.createObjectURL(f) : null);
     if (!f) this.capacity.set(null);
+    this.coverWav.set(null);
+    this.wavError.set('');
+    if (f && this.media === 'audio') {
+      f.arrayBuffer().then((b) => this.coverWav.set(parseWav(b))).catch((e: Error) => this.wavError.set(e.message));
+    }
   }
 
   protected embed(): void {
@@ -275,13 +317,17 @@ export class Embed implements OnDestroy {
     this.result.set(null);
     this.revoke(this.stegoUrl());
     this.stegoUrl.set(null);
-    this.api.embed(fd).subscribe({
+    this.stegoWav.set(null);
+    this.api.embed(fd, this.media).subscribe({
       next: (r) => {
         this.result.set(r);
         this.busy.set(false);
         this.password.set('');
         this.confirm.set('');
-        this.api.fileBlob(r.stego_file.id).subscribe((b) => this.stegoUrl.set(URL.createObjectURL(b)));
+        this.api.fileBlob(r.stego_file.id).subscribe((b) => {
+          this.stegoUrl.set(URL.createObjectURL(b));
+          if (this.media === 'audio') b.arrayBuffer().then((buf) => this.stegoWav.set(parseWav(buf))).catch(() => undefined);
+        });
       },
       error: (e) => { this.problem.set(toProblem(e)); this.busy.set(false); },
     });

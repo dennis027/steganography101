@@ -28,18 +28,18 @@ export class ApiService {
     return this.http.get<{ algorithms: AlgorithmInfo[] }>(`${API}/algorithms`);
   }
 
-  capacity(form: FormData): Observable<any> {
-    return this.http.post(`${API}/stego/image/capacity`, form);
+  capacity(form: FormData, media: 'image' | 'audio' = 'image'): Observable<any> {
+    return this.http.post(`${API}/stego/${media}/capacity`, form);
   }
   compare(form: FormData): Observable<CompareResponse> {
     return this.http.post<CompareResponse>(`${API}/stego/image/compare`, form);
   }
 
-  embed(form: FormData): Observable<EmbedResponse> {
-    return this.http.post<EmbedResponse>(`${API}/stego/image/embed`, form);
+  embed(form: FormData, media: 'image' | 'audio' = 'image'): Observable<EmbedResponse> {
+    return this.http.post<EmbedResponse>(`${API}/stego/${media}/embed`, form);
   }
-  extract(form: FormData): Observable<ExtractResponse> {
-    return this.http.post<ExtractResponse>(`${API}/stego/image/extract`, form);
+  extract(form: FormData, media: 'image' | 'audio' = 'image'): Observable<ExtractResponse> {
+    return this.http.post<ExtractResponse>(`${API}/stego/${media}/extract`, form);
   }
 
   operations(params: Record<string, string> = {}, cursorUrl?: string): Observable<Page<Operation>> {

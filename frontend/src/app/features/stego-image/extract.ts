@@ -1,7 +1,8 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MEDIA_UI, Media } from '../../shared/media-ui';
 import { ApiService } from '../../core/api.service';
 import { AlgorithmInfo, ExtractResponse, Problem } from '../../core/models';
 import { toProblem } from '../../core/problem';
@@ -9,11 +10,11 @@ import { Dropzone } from '../../shared/dropzone';
 import { ProblemAlert } from '../../shared/problem-alert';
 
 const HINTS: Record<string, string> = {
-  NO_PAYLOAD_FOUND: 'No marked Umbra payload was found. If the image used the stealth profile, enter its password.',
+  NO_PAYLOAD_FOUND: 'No marked Umbra payload was found. If the file used the stealth profile, enter its password.',
   PASSWORD_REQUIRED: 'This payload is encrypted. Enter the password used when it was embedded.',
   AUTHENTICATION_FAILED: 'The password is wrong or the payload was tampered with. No plaintext was released.',
-  NO_PAYLOAD_OR_WRONG_PASSWORD: 'Either there is no stealth payload in this image or the password is wrong. These cases are indistinguishable by design.',
-  PAYLOAD_CORRUPT: 'The embedded data is damaged (e.g. the image was re-encoded, resized or edited).',
+  NO_PAYLOAD_OR_WRONG_PASSWORD: 'Either there is no stealth payload in this file or the password is wrong. These cases are indistinguishable by design.',
+  PAYLOAD_CORRUPT: 'The embedded data is damaged (for example because {damage}).',
   HEADER_CORRUPT: 'The payload header is damaged.',
 };
 
@@ -21,13 +22,13 @@ const HINTS: Record<string, string> = {
   selector: 'app-extract',
   imports: [FormsModule, DecimalPipe, RouterLink, Dropzone, ProblemAlert],
   template: `
-    <div class="panel-header"><div><h1>Image Extraction</h1>
+    <div class="panel-header"><div><h1>{{ ui.extractTitle }}</h1>
       <div class="muted">Recover a hidden payload and verify its integrity. Extracted files are never opened or executed by the platform.</div></div></div>
     <div class="grid-2">
       <section class="stack">
         <div class="panel">
-          <h3>Stego image</h3>
-          <app-dropzone label="Drop the stego PNG/BMP" accept="image/png,image/bmp" [maxBytes]="40 * 1048576"
+          <h3>Stego {{ media === 'audio' ? 'audio' : 'image' }}</h3>
+          <app-dropzone [label]="ui.stegoLabel" [accept]="ui.accept" [maxBytes]="ui.maxBytes"
                         (fileChange)="stego.set($event)" />
         </div>
         <div class="panel">
@@ -105,6 +106,8 @@ const HINTS: Record<string, string> = {
 })
 export class Extract {
   private readonly api = inject(ApiService);
+  protected readonly media: Media = (inject(ActivatedRoute).snapshot.data['media'] as Media) ?? 'image';
+  protected readonly ui = MEDIA_UI[this.media];
   protected readonly algorithms = signal<AlgorithmInfo[]>([]);
   protected readonly stego = signal<File | null>(null);
   protected readonly algorithm = signal('');
@@ -113,14 +116,14 @@ export class Extract {
   protected readonly busy = signal(false);
   protected readonly problem = signal<Problem | null>(null);
   protected readonly result = signal<ExtractResponse | null>(null);
-  protected readonly hint = computed(() => HINTS[this.problem()?.code ?? ''] ?? '');
+  protected readonly hint = computed(() => (HINTS[this.problem()?.code ?? ''] ?? '').replace('{damage}', this.ui.damage));
   protected readonly downloadUrl = computed(() => {
     const f = this.result()?.file;
     return f ? this.api.downloadUrl(f.id) : '';
   });
 
   constructor() {
-    this.api.algorithms().subscribe((r) => this.algorithms.set(r.algorithms.filter((a) => a.media === 'image')));
+    this.api.algorithms().subscribe((r) => this.algorithms.set(r.algorithms.filter((a) => a.media === this.media)));
   }
 
   protected extract(): void {
@@ -134,7 +137,7 @@ export class Extract {
     this.busy.set(true);
     this.problem.set(null);
     this.result.set(null);
-    this.api.extract(fd).subscribe({
+    this.api.extract(fd, this.media).subscribe({
       next: (r) => { this.result.set(r); this.busy.set(false); },
       error: (e) => { this.problem.set(toProblem(e)); this.busy.set(false); },
     });

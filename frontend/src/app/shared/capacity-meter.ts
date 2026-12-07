@@ -22,8 +22,13 @@ import { CapacityReport } from '../core/models';
         @if (r.fits === false) { <span class="badge danger">Exceeds capacity</span> }
       </div>
       <dl class="kv small">
-        <dt>Dimensions</dt><dd>{{ r.width }} × {{ r.height }} · {{ r.channels_used.join('') }}</dd>
-        <dt>Theoretical capacity</dt><dd>{{ r.theoretical_bits | number }} bits ({{ r.bits_per_channel }} bit/channel)</dd>
+        @if (r.media === 'audio') {
+          <dt>Audio</dt><dd>{{ r.duration_s | number:'1.0-2' }} s · {{ r.sample_rate | number }} Hz · {{ r.width | number }} frames · {{ r.channels_used.join('/') }}</dd>
+          <dt>Theoretical capacity</dt><dd>{{ r.theoretical_bits | number }} bits ({{ r.bits_per_channel }} bit/sample)</dd>
+        } @else {
+          <dt>Dimensions</dt><dd>{{ r.width }} × {{ r.height }} · {{ r.channels_used.join('') }}</dd>
+          <dt>Theoretical capacity</dt><dd>{{ r.theoretical_bits | number }} bits ({{ r.bits_per_channel }} bit/channel)</dd>
+        }
         <dt>Usable payload</dt><dd>{{ r.usable_bytes | number }} bytes</dd>
         @if (r.utilisation_pct !== null) {
           <dt>Utilisation</dt><dd>{{ r.utilisation_pct | number:'1.0-2' }} %</dd>
@@ -32,7 +37,7 @@ import { CapacityReport } from '../core/models';
       </dl>
       @for (w of r.warnings; track w) { <div class="alert warn small">{{ w }}</div> }
     } @else {
-      <div class="muted small">Select a cover image to compute capacity.</div>
+      <div class="muted small">Select a cover file to compute capacity.</div>
     }
   `,
   styles: `

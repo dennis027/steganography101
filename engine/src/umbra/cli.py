@@ -4,8 +4,10 @@ Examples::
 
     umbra capacity cover.png
     umbra embed cover.png out.png --text "hello"
-    umbra embed cover.png out.png --file report.pdf
+    umbra embed cover.wav out.wav --file report.pdf --password-prompt
     umbra extract out.png [--out-dir recovered/]
+
+The cover type (PNG/BMP image or PCM WAV) is detected from its content.
 """
 
 from __future__ import annotations
@@ -19,15 +21,15 @@ from typing import Any
 
 from . import pipeline
 from .core.errors import UmbraError
+from .core.registry import list_algorithms
 from .core.sanitize import sanitize_filename
 from .core.types import ContentType, Profile
 from .forensics.filetype import identify
-from .image.algorithms import list_algorithms
-from .image.io import load_image, save_png
+from .media import default_algorithm, load_media, save_media
 
 
 def _load(path: str) -> Any:
-    return load_image(Path(path).read_bytes())
+    return load_media(Path(path).read_bytes())
 
 
 def _print(obj: Any) -> None:
@@ -44,7 +46,8 @@ def cmd_capacity(args: argparse.Namespace) -> int:
     payload = None
     if args.payload_bytes is not None:
         payload = pipeline.Payload(ContentType.FILE, b"\0" * args.payload_bytes, "x")
-    _print(pipeline.capacity_report(img, args.algorithm, payload).to_dict())
+    algo = args.algorithm or default_algorithm(img.media)
+    _print(pipeline.capacity_report(img, algo, payload).to_dict())
     return 0
 
 
@@ -86,12 +89,13 @@ def cmd_embed(args: argparse.Namespace) -> int:
         p = Path(args.file)
         payload = pipeline.Payload.from_file(p.read_bytes(), p.name)
         pipeline.validate_payload(payload)
-    result = pipeline.embed(img, payload, args.algorithm, **_embed_kwargs(args))
+    algo = args.algorithm or default_algorithm(img.media)
+    result = pipeline.embed(img, payload, algo, **_embed_kwargs(args))
     out = Path(args.output)
     if out.resolve() == Path(args.cover).resolve():
         print("error: output must differ from the cover (originals are preserved)", file=sys.stderr)
         return 2
-    out.write_bytes(save_png(result.stego))
+    out.write_bytes(save_media(result.stego))
     _print({
         "output": str(out),
         "algorithm": result.algorithm,
@@ -163,7 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("capacity", help="Show cover capacity")
     s.add_argument("image")
-    s.add_argument("--algorithm", default=pipeline.DEFAULT_ALGORITHM)
+    s.add_argument("--algorithm", default=None, help="Default depends on the cover type")
     s.add_argument("--payload-bytes", type=int)
     s.set_defaults(func=cmd_capacity)
 
@@ -172,7 +176,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("output")
     s.add_argument("--text")
     s.add_argument("--file")
-    s.add_argument("--algorithm", default=pipeline.DEFAULT_ALGORITHM)
+    s.add_argument("--algorithm", default=None, help="Default depends on the cover type")
     _password_args(s)
     s.add_argument("--profile", choices=["marked", "stealth"], default="marked")
     s.add_argument("--no-compress", action="store_true")

@@ -82,3 +82,19 @@ def test_cli_compare(tmp_path, capsys):
     runs = json.loads(capsys.readouterr().out)
     assert [r["algorithm"] for r in runs] == ["image.lsb.sequential.v1", "image.dct.qim.v1"]
     assert all(r["status"] == "ok" and r["roundtrip_verified"] for r in runs)
+
+
+def test_cli_audio_embed_extract(tmp_path, capsys):
+    from tests.unit.test_audio import tone
+    from umbra.audio.io import save_wav
+
+    cover = tmp_path / "cover.wav"
+    cover.write_bytes(save_wav(tone()))
+    out = tmp_path / "stego.wav"
+    assert main(["embed", str(cover), str(out), "--text", "wav secret"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["algorithm"] == "audio.wav.lsb.v1" and out.read_bytes()[:4] == b"RIFF"
+    assert main(["extract", str(out)]) == 0
+    assert json.loads(capsys.readouterr().out)["text"] == "wav secret"
+    assert main(["capacity", str(cover)]) == 0
+    assert json.loads(capsys.readouterr().out)["media"] == "audio"

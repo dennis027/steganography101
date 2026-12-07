@@ -126,7 +126,7 @@ class UserDetailView(APIView):
                 UserRole.objects.filter(user=user).exclude(role__in=roles).delete()
                 for r in roles - user.role_set():
                     UserRole.objects.create(user=user, role=r)
-                user._role_cache = None  # type: ignore[attr-defined]
+                vars(user).pop("_role_cache", None)
                 changed.append("roles")
         if changed:
             audit.record("admin.user.update", request=request, object_type="user",
@@ -177,11 +177,14 @@ class SystemView(APIView):
                    "unit": "bytes" if n.endswith("_BYTES") else
                    ("pixels" if "PIXEL" in n else ("frames" if n.endswith("FRAMES") else ""))}
                   for n in limit_names]
+        rest: dict[str, Any] = getattr(settings, "REST_FRAMEWORK", {})
+        rates: dict[str, Any] = rest.get("DEFAULT_THROTTLE_RATES") or {}
+        throttles = {str(k): str(v) for k, v in rates.items()}
         security = {
             "login_max_failures": settings.UMBRA_LOGIN_MAX_FAILURES,
             "login_lockout_seconds": settings.UMBRA_LOGIN_LOCKOUT_SECONDS,
             "extracted_retention_hours": settings.UMBRA_EXTRACTED_RETENTION_HOURS,
-            "throttles": dict(settings.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {})),
+            "throttles": throttles,
             "session_cookie_secure": settings.SESSION_COOKIE_SECURE,
             "debug": settings.DEBUG,
         }

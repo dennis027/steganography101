@@ -21,6 +21,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
+from apps.common.auth import user_of
 from apps.common.errors import ApiProblem
 
 from .models import User
@@ -106,7 +107,7 @@ class LogoutView(APIView):
 
 class MeView(APIView):
     def get(self, request: Request) -> Response:
-        return Response(user_payload(request.user))
+        return Response(user_payload(user_of(request)))
 
 
 @method_decorator(sensitive_post_parameters("current_password", "new_password"), name="dispatch")
@@ -117,7 +118,7 @@ class PasswordChangeView(APIView):
     def post(self, request: Request) -> Response:
         ser = PasswordChangeSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        user: User = request.user
+        user = user_of(request)
         if not user.check_password(ser.validated_data["current_password"]):
             audit.record("auth.password_change", request=request, outcome="FAILURE")
             raise ApiProblem("INVALID_CREDENTIALS", "Current password is incorrect",

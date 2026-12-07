@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import Role
+from apps.common.auth import user_of
 
 from .models import OperationKind, OperationStatus
 
@@ -39,7 +40,7 @@ class DashboardView(APIView):
 
         from .views import visible_operations
 
-        user = request.user
+        user = user_of(request)
         now = timezone.now()
         since = now - timedelta(days=WINDOW_DAYS)
         scoped = visible_operations(user).order_by()

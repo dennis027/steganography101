@@ -41,8 +41,9 @@ test: test-engine test-backend ## All tests
 lint: ## Ruff on engine and backend
 	.venv/bin/ruff check engine backend
 
-typecheck: ## mypy --strict on the engine
+typecheck: ## mypy --strict on the engine; mypy (django-stubs) on the backend
 	cd engine && ../.venv/bin/mypy src
+	$(COMPOSE) run --rm --no-deps api sh -c "mypy apps config --cache-dir /tmp/mypy"
 
 demo-data: ## Seed demo users, covers and cases
 	$(COMPOSE) exec api python manage.py seed_demo

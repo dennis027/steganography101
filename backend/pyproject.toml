@@ -9,3 +9,24 @@ ignore = ["S101", "S105", "S106"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["apps", "config", "umbra"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+mypy_path = "../engine/src"
+exclude = ["/migrations/", "^tests/"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = ["weasyprint.*", "drf_spectacular.*", "argon2.*"]
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"

@@ -148,11 +148,11 @@ class AudioCapacityView(CapacityView):
     media = "audio"
 
 
-class AudioEmbedView(EmbedView):  # type: ignore[misc]
+class AudioEmbedView(EmbedView):
     media = "audio"
 
 
-class AudioExtractView(ExtractView):  # type: ignore[misc]
+class AudioExtractView(ExtractView):
     media = "audio"
 
 
@@ -160,11 +160,11 @@ class VideoCapacityView(CapacityView):
     media = "video"
 
 
-class VideoEmbedView(EmbedView):  # type: ignore[misc]
+class VideoEmbedView(EmbedView):
     media = "video"
 
 
-class VideoExtractView(ExtractView):  # type: ignore[misc]
+class VideoExtractView(ExtractView):
     media = "video"
 
 

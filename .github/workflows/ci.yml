@@ -37,6 +37,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libpango-1.0-0 libpangoft2-1.0-0
       - run: pip install "./engine[ml]" -r backend/requirements-dev.txt
       - run: ruff check backend
+      - run: cd backend && mypy apps config
       - run: cd backend && python manage.py makemigrations --check --dry-run
       - run: cd backend && pytest -q --cov=apps --cov-fail-under=80
 

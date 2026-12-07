@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from apps.accounts.models import Role
 from apps.audit import services as audit
+from apps.common.auth import user_of
 from apps.common.errors import ApiProblem
 
 from . import storage
@@ -38,7 +39,7 @@ def file_detail(request: Request, file_id: str) -> Response:
 
 @api_view(["GET"])
 def file_download(request: Request, file_id: str) -> HttpResponse:
-    f = get_object_or_404(StoredFile.objects.filter(created_by=request.user), pk=file_id)
+    f = get_object_or_404(StoredFile.objects.filter(created_by=user_of(request)), pk=file_id)
     if f.retention_until and f.retention_until < timezone.now():
         raise ApiProblem("EXPIRED", "This file has expired", http_status=410)
     try:

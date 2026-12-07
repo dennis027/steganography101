@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import Role, User
 from apps.audit import services as audit
+from apps.common.auth import user_of
 from apps.common.errors import ApiProblem
 from apps.common.permissions import IsInvestigator, roles_required
 from apps.media_store.services import download_response, read_upload
@@ -121,7 +122,7 @@ class MembersView(APIView):
                              errors={"username": ["Only active investigators can be case members."]})
         m, created = CaseMember.objects.update_or_create(
             case=case, user=user, defaults={"role_in_case": ser.validated_data["role_in_case"],
-                                            "added_by": request.user})
+                                            "added_by": user_of(request)})
         audit.record("case.member.set", request=request, object_type="case", object_id=case.id,
                      details={"case_number": case.case_number, "username": user.username,
                               "role": m.role_in_case})
@@ -187,7 +188,7 @@ class EvidenceVerifyView(APIView):
 
     def post(self, request: Request, evidence_id: str) -> Response:
         item = svc.get_evidence(request.user, evidence_id)
-        if svc.role_in(item.case, request.user) is None and not request.user.has_role(
+        if svc.role_in(item.case, request.user) is None and not user_of(request).has_role(
                 Role.AUDITOR, Role.ADMIN):
             raise ApiProblem("FORBIDDEN", "Not a case member", http_status=403)
         return Response(EvidenceSerializer(svc.verify(request, item)).data)
@@ -263,7 +264,8 @@ class CaseOperationsView(APIView):
                .select_related("user", "evidence_item").order_by("-created_at")[:500])
         return Response({"results": [
             {**_ops_summary(o), "evidence_id": str(o.evidence_item_id),
-             "evidence_number": o.evidence_item.evidence_number} for o in ops]})
+             "evidence_number": o.evidence_item.evidence_number if o.evidence_item else None}
+            for o in ops]})
 
 
 class FindingsView(APIView):
@@ -305,7 +307,7 @@ class FindingsView(APIView):
                                      errors={"supersedes": [
                                          "Only a current finding of this case can be corrected."]})
             f = Finding.objects.create(case=case, evidence_item=item, kind=v["kind"],
-                                       text=v["text"], operation=op, author=request.user)
+                                       text=v["text"], operation=op, author=user_of(request))
             if prev is not None:
                 Finding.objects.filter(pk=prev.pk).update(superseded_by=f)
         audit.record("finding.create", request=request, object_type="finding", object_id=f.id,

@@ -96,7 +96,8 @@ def _analysis(op: Operation) -> dict[str, Any]:
     out: dict[str, Any] = {
         "operation_id": str(op.id), "kind": op.kind, "status": op.status,
         "performed_by": op.user.username, "started_at": _iso(op.started_at),
-        "finished_at": _iso(op.finished_at), "evidence_number": op.evidence_item.evidence_number,
+        "finished_at": _iso(op.finished_at),
+        "evidence_number": op.evidence_item.evidence_number if op.evidence_item else None,
         "error_code": op.error_code or None,
     }
     if op.kind in (OperationKind.ANALYZE_IMAGE, OperationKind.ANALYZE_AUDIO) and s:

@@ -23,7 +23,7 @@ import { Component, computed, input, signal } from '@angular/core';
   `,
   styles: `
     .wrap { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius);
-      background: repeating-conic-gradient(#1a222c 0 25%, #121820 0 50%) 0 0/16px 16px; }
+      background: repeating-conic-gradient(var(--bg-3) 0 25%, var(--bg-2) 0 50%) 0 0/16px 16px; }
     .wrap.zoom { overflow: auto; max-height: 440px; }
     .stage { position: relative; width: 100%; }
     .zoom .stage { width: 400%; }
@@ -31,7 +31,7 @@ import { Component, computed, input, signal } from '@angular/core';
     .overlay { position: absolute; inset: 0; }
     .divider { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent);
       pointer-events: none; }
-    .tag { position: absolute; top: 8px; font-size: 11px; background: rgba(0,0,0,.65); padding: 2px 6px;
+    .tag { position: absolute; top: 8px; font-size: 11px; background: rgba(0,0,0,.65); color: #fff; padding: 2px 6px;
       border-radius: 4px; pointer-events: none; }
     .tag.l { left: 8px; } .tag.r { right: 8px; }
     .row { margin-top: 8px; } .grow { flex: 1; }

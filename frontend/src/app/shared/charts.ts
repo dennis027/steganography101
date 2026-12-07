@@ -182,8 +182,8 @@ function chartStyles(): string {
     .cross { stroke: var(--text-2); stroke-width: 1; }
     .dot { fill: var(--accent); stroke: var(--bg-1); stroke-width: 2; }
     .bar { fill: var(--accent); }
-    .bar.odd { fill: var(--accent-dim); }
-    .hl { fill: rgba(255,255,255,.08); }
+    .bar.odd { fill: color-mix(in srgb, var(--accent) 45%, var(--bg-1)); }
+    .hl { fill: var(--text-0); fill-opacity: .07; }
     .readout { min-height: 18px; margin-top: 4px; color: var(--text-1); }
   `;
 }

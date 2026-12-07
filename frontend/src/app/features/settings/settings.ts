@@ -46,13 +46,14 @@ type Tab = 'users' | 'system';
 
         <section class="panel">
           <h2>{{ users().length }} users</h2>
-          <table class="data" data-testid="users">
+          <div class="scroll"><table class="data" data-testid="users">
             <thead><tr><th>User</th><th>Roles</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
             <tbody>
               @for (u of users(); track u.id) {
                 <tr [class.inactive]="!u.is_active" [attr.data-user]="u.username">
-                  <td><strong>{{ u.username }}</strong>@if (u.id === me()) { <span class="muted small"> (you)</span> }
-                    <div class="muted small">{{ u.full_name }}@if (u.email) { · {{ u.email }} }</div></td>
+                  <td><div class="who"><span class="avatar" aria-hidden="true">{{ initials(u) }}</span>
+                    <div class="cell"><strong>{{ u.full_name || u.username }}@if (u.id === me()) { <span class="muted small"> (you)</span> }</strong>
+                      <span>{{ u.username }}@if (u.email) { · {{ u.email }} }</span></div></div></td>
                   <td>
                     @if (editing() === u.id) {
                       <div class="roles-inline">
@@ -63,7 +64,7 @@ type Tab = 'users' | 'system';
                       <div class="row small"><button class="btn" type="button" (click)="saveRoles(u)" [disabled]="busy() || !draft().length">Save roles</button>
                         <button class="btn ghost" type="button" (click)="editing.set(null)">Cancel</button></div>
                     } @else {
-                      @for (r of u.roles; track r) { <span class="badge">{{ roleLabel(r) }}</span> }
+                      @for (r of u.roles; track r) { <span class="badge accent">{{ roleLabel(r) }}</span> }
                     }
                   </td>
                   <td>@if (!u.is_active) { <span class="badge planned">Inactive</span> }
@@ -87,7 +88,7 @@ type Tab = 'users' | 'system';
                 </tr>
               }
             </tbody>
-          </table>
+          </table></div>
           <div class="muted small top">Accounts are deactivated, never deleted, so operations, custody events and audit entries keep
             their author. The last active administrator cannot be deactivated or lose the Administrator role.</div>
         </section>
@@ -143,9 +144,12 @@ type Tab = 'users' | 'system';
     tr.inactive td { opacity: 0.6; }
     .actions { white-space: nowrap; text-align: right; }
     .actions input { width: 160px; }
-    .actions .btn { padding: 4px 10px; font-size: 13px; }
+    .actions .btn { padding: 4px 8px; font-size: 13px; }
+    .scroll { overflow-x: auto; margin: 0 -8px; }
+    .cell span { word-break: break-all; }
     .nowrap { white-space: nowrap; }
     .badge + .badge { margin-left: 4px; }
+    .who { display: flex; align-items: center; gap: 12px; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
   `,
 })
@@ -183,6 +187,11 @@ export class Settings {
     this.tab.set('system');
     this.problem.set(null);
     if (!this.sys()) this.api.systemInfo().subscribe({ next: (s) => this.sys.set(s), error: (e) => this.problem.set(toProblem(e)) });
+  }
+
+  initials(u: AdminUser): string {
+    const parts = (u.full_name || u.username).trim().split(/\s+/);
+    return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase();
   }
 
   roleLabel(r: Role): string {

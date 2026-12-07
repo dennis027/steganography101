@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, ElementRef, afterRenderEffect, computed, input, viewChild } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, inject, input, viewChild } from '@angular/core';
+import { ThemeService } from '../core/theme.service';
 import { ParsedWav, changeBuckets, envelope } from './wav';
 
 const COLUMNS = 900;
@@ -32,6 +33,7 @@ const COLUMNS = 900;
   `,
 })
 export class Waveform {
+  private readonly theme = inject(ThemeService);
   readonly wav = input<ParsedWav | null>(null);
   readonly compareTo = input<ParsedWav | null>(null);
   private readonly wave = viewChild<ElementRef<HTMLCanvasElement>>('wave');
@@ -62,6 +64,7 @@ export class Waveform {
   constructor() {
     // Draw after the DOM is updated: setting a canvas size clears it.
     afterRenderEffect(() => {
+      this.theme.theme(); // redraw when the theme changes: colours come from CSS variables
       const w = this.wav(), canvas = this.wave()?.nativeElement;
       if (!w || !canvas) return;
       const ctx = canvas.getContext('2d');
@@ -79,17 +82,20 @@ export class Waveform {
       }
     });
     afterRenderEffect(() => {
+      this.theme.theme();
       const b = this.buckets(), canvas = this.strip()?.nativeElement;
       if (!b || !canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       const max = Math.max(1, ...b);
       ctx.clearRect(0, 0, COLUMNS, canvas.height);
+      ctx.fillStyle = getComputedStyle(canvas).getPropertyValue('--text-0').trim() || '#e8edf6';
       for (let c = 0; c < COLUMNS; c++) {
-        if (!b[c]) continue;
-        ctx.fillStyle = `rgba(230, 237, 243, ${0.25 + 0.75 * (b[c] / max)})`;
+        if (!b[c]) { continue; }
+        ctx.globalAlpha = 0.25 + 0.75 * (b[c] / max);
         ctx.fillRect(c, 0, 1, canvas.height);
       }
+      ctx.globalAlpha = 1;
     });
   }
 }

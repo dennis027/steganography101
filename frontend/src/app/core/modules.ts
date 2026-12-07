@@ -11,40 +11,41 @@ export interface ModuleDef {
   phase: string;
   roles: Role[] | 'any';
   description: string;
+  icon: string;
 }
 
 export const MODULES: ModuleDef[] = [
   { path: 'dashboard', label: 'Dashboard', group: 'Overview', status: 'available', phase: '3.5', roles: 'any',
-    description: 'Activity, failures, analysis outcomes and case figures, computed from records.' },
+    description: 'Activity, failures, analysis outcomes and case figures, computed from records.', icon: 'dashboard' },
   { path: 'stego/embed', label: 'Image Steganography', group: 'Steganography', status: 'available', phase: '1–3',
-    roles: ['OPERATOR'], description: 'Hide encrypted text or files in PNG/BMP images: LSB, keyed, adaptive, DCT and DWT methods.' },
+    roles: ['OPERATOR'], description: 'Hide encrypted text or files in PNG/BMP images: LSB, keyed, adaptive, DCT and DWT methods.', icon: 'image' },
   { path: 'stego/extract', label: 'Image Extraction', group: 'Steganography', status: 'available', phase: '1–3',
-    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify hidden payloads.' },
+    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify hidden payloads.', icon: 'extract' },
   { path: 'stego/compare', label: 'Algorithm Comparison', group: 'Steganography', status: 'available', phase: '4',
-    roles: ['OPERATOR'], description: 'Run one payload through every algorithm: verified capacity, PSNR/SSIM, timing and difference maps.' },
+    roles: ['OPERATOR'], description: 'Run one payload through every algorithm: verified capacity, PSNR/SSIM, timing and difference maps.', icon: 'compare' },
   { path: 'stego/robustness', label: 'Robustness Matrix', group: 'Steganography', status: 'available', phase: '8',
-    roles: ['OPERATOR'], description: 'Measure which algorithms and error-correction levels survive JPEG, noise, scaling and cropping.' },
+    roles: ['OPERATOR'], description: 'Measure which algorithms and error-correction levels survive JPEG, noise, scaling and cropping.', icon: 'shield' },
   { path: 'stego/audio', label: 'Audio Steganography', group: 'Steganography', status: 'available', phase: '5',
-    roles: ['OPERATOR'], description: 'Hide encrypted text or files in the sample LSBs of PCM WAV audio.' },
+    roles: ['OPERATOR'], description: 'Hide encrypted text or files in the sample LSBs of PCM WAV audio.', icon: 'audio' },
   { path: 'stego/audio/extract', label: 'Audio Extraction', group: 'Steganography', status: 'available', phase: '5',
-    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify payloads hidden in WAV audio.' },
+    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify payloads hidden in WAV audio.', icon: 'audio-extract' },
   { path: 'stego/video', label: 'Video Steganography', group: 'Steganography', status: 'available', phase: '9',
-    roles: ['OPERATOR'], description: 'Hide encrypted text or files in the RGB LSBs of video frames, written as lossless FFV1 (MKV).' },
+    roles: ['OPERATOR'], description: 'Hide encrypted text or files in the RGB LSBs of video frames, written as lossless FFV1 (MKV).', icon: 'video' },
   { path: 'stego/video/extract', label: 'Video Extraction', group: 'Steganography', status: 'available', phase: '9',
-    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify payloads hidden in FFV1 video.' },
+    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify payloads hidden in FFV1 video.', icon: 'video-extract' },
   { path: 'analysis', label: 'Steganalysis', group: 'Analysis', status: 'available', phase: '6',
-    roles: ['INVESTIGATOR', 'OPERATOR'], description: 'Chi-square, RS and SPA tests for LSB replacement, with graded verdicts and stated limits.' },
+    roles: ['INVESTIGATOR', 'OPERATOR'], description: 'Chi-square, RS and SPA tests for LSB replacement, with graded verdicts and stated limits.', icon: 'analysis' },
   { path: 'ml', label: 'ML Analysis', group: 'Analysis', status: 'available', phase: '7',
-    roles: ['INVESTIGATOR'], description: 'Calibrated probability from a hash-pinned classifier, with its model card and measured error rates.' },
+    roles: ['INVESTIGATOR'], description: 'Calibrated probability from a hash-pinned classifier, with its model card and measured error rates.', icon: 'ml' },
   { path: 'cases', label: 'Cases & Evidence', group: 'Forensics', status: 'available', phase: '10',
     roles: ['INVESTIGATOR', 'AUDITOR', 'ADMIN'],
-    description: 'Evidence with fixed hashes and an append-only chain of custody, typed findings, and PDF/JSON reports.' },
+    description: 'Evidence with fixed hashes and an append-only chain of custody, typed findings, and PDF/JSON reports.', icon: 'cases' },
   { path: 'operations', label: 'Operations History', group: 'Forensics', status: 'available', phase: '3.5',
-    roles: 'any', description: 'Every embed/extract operation with hashes and outcomes.' },
+    roles: 'any', description: 'Every embed/extract operation with hashes and outcomes.', icon: 'history' },
   { path: 'audit', label: 'Audit Log', group: 'Administration', status: 'available', phase: '3.5',
-    roles: ['AUDITOR', 'ADMIN'], description: 'Hash-chained, append-only activity log.' },
+    roles: ['AUDITOR', 'ADMIN'], description: 'Hash-chained, append-only activity log.', icon: 'audit' },
   { path: 'settings', label: 'System Settings', group: 'Administration', status: 'available', phase: '11',
-    roles: ['ADMIN'], description: 'User accounts and roles, and the resource limits in force.' },
+    roles: ['ADMIN'], description: 'User accounts and roles, and the resource limits in force.', icon: 'settings' },
 ];
 
 export function moduleFor(path: string): ModuleDef | undefined {

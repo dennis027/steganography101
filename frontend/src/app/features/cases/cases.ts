@@ -44,7 +44,7 @@ import { STATUS_UI } from './cases-util';
           <h2>{{ filtered().length }} {{ filtered().length === 1 ? 'case' : 'cases' }}</h2>
           <div class="seg" role="group" aria-label="Filter by status">
             @for (s of filters; track s.id) {
-              <button type="button" [class.on]="status() === s.id" (click)="status.set(s.id)">{{ s.label }}</button>
+              <button type="button" [class.on]="status() === s.id" (click)="status.set(s.id)">{{ s.label }} <span class="count">{{ count(s.id) }}</span></button>
             }
           </div>
         </div>
@@ -87,6 +87,9 @@ export class Cases {
     { id: 'ALL', label: 'All' }, { id: 'OPEN', label: 'Open' }, { id: 'ON_HOLD', label: 'On hold' }, { id: 'CLOSED', label: 'Closed' }];
   protected readonly cases = signal<CaseSummary[]>([]);
   protected readonly status = signal<CaseStatus | 'ALL'>('ALL');
+  protected count(id: CaseStatus | 'ALL'): number {
+    return id === 'ALL' ? this.cases().length : this.cases().filter((c) => c.status === id).length;
+  }
   protected readonly filtered = computed(() =>
     this.status() === 'ALL' ? this.cases() : this.cases().filter((c) => c.status === this.status()));
   protected readonly loading = signal(true);

@@ -12,9 +12,10 @@ import { ProblemAlert } from '../../shared/problem-alert';
   template: `
     <div class="wrap">
       <form class="panel card" (ngSubmit)="submit()" autocomplete="on">
-        <div class="brand"><span class="logo" aria-hidden="true">◐</span>
-          <div><strong>UMBRA</strong><div class="muted small">Steganography · Steganalysis · Media Forensics</div></div>
+        <div class="brand"><span class="logo" aria-hidden="true">U</span>
+          <div><strong>Umbra</strong><div class="muted small">Steganography · Steganalysis · Media Forensics</div></div>
         </div>
+        <h1 class="welcome">Sign in</h1>
         @if (expired()) { <div class="alert info small">Your session expired. Please sign in again.</div> }
         <label class="field">Username
           <input type="text" name="username" [(ngModel)]="username" autocomplete="username" required autofocus /></label>
@@ -29,10 +30,13 @@ import { ProblemAlert } from '../../shared/problem-alert';
   `,
   styles: `
     .wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px;
-      background: radial-gradient(ellipse at top, #13202c 0%, var(--bg-0) 60%); }
-    .card { width: 380px; display: flex; flex-direction: column; gap: 14px; }
+      background: radial-gradient(ellipse at top, var(--accent-dim) 0%, var(--bg-0) 60%); }
+    .card { width: 400px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
     .brand { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
-    .logo { font-size: 32px; color: var(--accent); }
+    .logo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none;
+      background: linear-gradient(135deg, var(--accent), #6d5cf6); color: #fff; font-weight: 700; font-size: 21px; }
+    .brand strong { font-size: 20px; }
+    .welcome { font-size: 20px; margin: 4px 0 0; }
     .notice { margin: 0; }
   `,
 })

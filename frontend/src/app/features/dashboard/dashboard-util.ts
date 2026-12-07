@@ -1,8 +1,9 @@
 import { DailyCount } from '../../core/models';
 
-/** Chart series colours, validated (dataviz validate_palette.js, dark, surface #11161d): all checks pass,
- *  CVD ΔE 23.4. Identity is never colour-only: the legend names both, and the tooltip/table give numbers. */
-export const SERIES = { completed: '#3aa6e8', failed: '#f85149' } as const;
+/** Chart series colours are theme tokens (styles.scss), each step validated with the dataviz validator
+ *  against its own surface. Identity is never colour-only: the legend names both, the tooltip and table
+ *  give numbers. */
+export const SERIES = { completed: 'var(--series-a)', failed: 'var(--series-fail)' } as const;
 
 export const KIND_LABEL: Record<string, string> = {
   CAPACITY: 'Capacity check', EMBED: 'Image embed', EXTRACT: 'Image extract', COMPARE: 'Algorithm comparison',

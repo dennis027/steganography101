@@ -111,8 +111,8 @@ import { attackOrder, ECC_LABEL, berText, cellText, summarise } from './robustne
     .scroll { overflow-x: auto; }
     .matrix th.att { font-size: 11px; max-width: 110px; white-space: normal; }
     .cell { text-align: center; border-left: 3px solid transparent; white-space: nowrap; }
-    .cell.ok { background: rgba(63,185,80,.10); border-left-color: var(--ok); }
-    .cell.bad { background: rgba(248,81,73,.06); border-left-color: var(--danger); }
+    .cell.ok { background: color-mix(in srgb, var(--ok) 12%, transparent); border-left-color: var(--ok); }
+    .cell.bad { background: color-mix(in srgb, var(--danger) 8%, transparent); border-left-color: var(--danger); }
     .mark { font-weight: 600; }
   `,
 })

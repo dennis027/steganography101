@@ -26,8 +26,8 @@ import { Component, input, output, signal } from '@angular/core';
   `,
   styles: `
     .dz { border: 1.5px dashed var(--line-strong); border-radius: var(--radius-lg); padding: 22px;
-      text-align: center; cursor: pointer; background: var(--bg-0); transition: border-color .15s, background .15s; }
-    .dz:hover, .dz.over { border-color: var(--accent); background: rgba(76,194,255,.05); }
+      text-align: center; cursor: pointer; background: var(--bg-2); transition: border-color .15s, background .15s; }
+    .dz:hover, .dz.over { border-color: var(--accent); background: var(--accent-dim); }
     .dz.has { border-style: solid; }
     .icon { font-size: 26px; color: var(--accent); }
     .name { font-weight: 600; word-break: break-all; }

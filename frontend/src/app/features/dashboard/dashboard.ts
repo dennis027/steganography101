@@ -5,6 +5,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DashboardData, KeyCount, Operation, Problem } from '../../core/models';
 import { toProblem } from '../../core/problem';
+import { Icon } from '../../shared/icon';
 import { ProblemAlert } from '../../shared/problem-alert';
 import { VERDICT_UI } from '../analysis/analysis-util';
 import { DayBar, KIND_LABEL, SERIES, dayBars, niceScale, share, topRounded } from './dashboard-util';
@@ -14,7 +15,7 @@ const H = 200;
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, DatePipe, DecimalPipe, PercentPipe, ProblemAlert],
+  imports: [RouterLink, DatePipe, DecimalPipe, PercentPipe, Icon, ProblemAlert],
   template: `
     <div class="panel-header"><div><h1>Dashboard</h1>
       <div class="muted">Welcome, {{ auth.user()?.full_name || auth.user()?.username }}.
@@ -26,25 +27,25 @@ const H = 200;
 
     @if (d(); as d) {
       <div class="grid-4">
-        <div class="stat"><div class="label">Operations</div>
+        <div class="stat"><span class="tile"><app-icon name="activity" [size]="22" /></span><div><div class="label">Operations</div>
           <div class="value" data-testid="stat-ops">{{ d.operations.window | number }}</div>
-          <div class="sub">{{ d.operations.total | number }} all time</div></div>
-        <div class="stat"><div class="label">Failed</div>
+          <div class="sub">{{ d.operations.total | number }} all time</div></div></div>
+        <div class="stat"><span class="tile pink"><app-icon name="alert" [size]="22" /></span><div><div class="label">Failed</div>
           <div class="value" data-testid="stat-failed">{{ d.operations.failed_window | number }}</div>
-          <div class="sub">{{ share(d.operations.failed_window, d.operations.window) | percent:'1.0-1' }} of operations</div></div>
+          <div class="sub">{{ share(d.operations.failed_window, d.operations.window) | percent:'1.0-1' }} of operations</div></div></div>
         @if (d.cases; as c) {
-          <div class="stat"><div class="label">Open cases</div>
+          <div class="stat"><span class="tile purple"><app-icon name="cases" [size]="22" /></span><div><div class="label">Open cases</div>
             <div class="value" data-testid="stat-cases">{{ c.open }}</div>
-            <div class="sub">{{ c.on_hold }} on hold · {{ c.closed }} closed</div></div>
-          <div class="stat"><div class="label">Evidence items</div>
+            <div class="sub">{{ c.on_hold }} on hold · {{ c.closed }} closed</div></div></div>
+          <div class="stat"><span class="tile green"><app-icon name="file" [size]="22" /></span><div><div class="label">Evidence items</div>
             <div class="value">{{ c.evidence }}</div>
             <div class="sub">@if (c.integrity_mismatches) { <span class="bad">⚠ {{ c.integrity_mismatches }} hash mismatch</span> }
-              @else { all hashes match at last check } · {{ c.reports }} reports</div></div>
+              @else { hashes match · {{ c.reports }} reports }</div></div></div>
         } @else {
-          <div class="stat"><div class="label">Embeddings</div><div class="value">{{ embeds() }}</div>
-            <div class="sub">image, audio and video</div></div>
-          <div class="stat"><div class="label">Analyses</div><div class="value">{{ analyses() }}</div>
-            <div class="sub">statistical and ML</div></div>
+          <div class="stat"><span class="tile purple"><app-icon name="image" [size]="22" /></span><div><div class="label">Embeddings</div>
+            <div class="value">{{ embeds() }}</div><div class="sub">image, audio and video</div></div></div>
+          <div class="stat"><span class="tile green"><app-icon name="analysis" [size]="22" /></span><div><div class="label">Analyses</div>
+            <div class="value">{{ analyses() }}</div><div class="sub">statistical and ML</div></div></div>
         }
       </div>
 
@@ -80,8 +81,8 @@ const H = 200;
               @for (b of bars(); track b.date; let i = $index) {
                 <rect class="hit" [attr.x]="b.x - 4" y="0" [attr.width]="b.w + 8" [attr.height]="h"
                       (mouseenter)="hover.set(b)" />
-                @if (b.hCompleted) { <path [attr.d]="path(b.x, b.yCompleted, b.w, b.hCompleted, !b.failed)" [attr.fill]="series.completed" /> }
-                @if (b.hFailed) { <path [attr.d]="path(b.x, b.yFailed, b.w, b.hFailed, true)" [attr.fill]="series.failed" /> }
+                @if (b.hCompleted) { <path [attr.d]="path(b.x, b.yCompleted, b.w, b.hCompleted, !b.failed)" [style.fill]="series.completed" /> }
+                @if (b.hFailed) { <path [attr.d]="path(b.x, b.yFailed, b.w, b.hFailed, true)" [style.fill]="series.failed" /> }
                 @if (i % 2 === (bars().length - 1) % 2) {
                   <text class="tick" [attr.x]="b.x + b.w / 2" [attr.y]="h + 18" text-anchor="middle">{{ b.label }}</text>
                 }
@@ -175,7 +176,7 @@ const H = 200;
     .tick { fill: var(--text-2); font-size: 11px; font-family: var(--font-ui); }
     .hit { fill: transparent; }
     svg path, svg text { pointer-events: none; }
-    .hit:hover { fill: rgba(255, 255, 255, 0.04); }
+    .hit:hover { fill: var(--text-0); fill-opacity: .05; }
     .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--bg-3); border: 1px solid var(--line-strong);
       border-radius: var(--radius); padding: 6px 10px; font-size: 12px; pointer-events: none; white-space: nowrap; box-shadow: var(--shadow); }
     .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

@@ -1,0 +1,284 @@
+import { DecimalPipe } from '@angular/common';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Subscription, debounceTime, Subject, switchMap, catchError, of } from 'rxjs';
+import { ApiService } from '../../core/api.service';
+import { AlgorithmInfo, CapacityReport, EmbedResponse, Problem } from '../../core/models';
+import { toProblem } from '../../core/problem';
+import { CapacityMeter } from '../../shared/capacity-meter';
+import { CompareSlider } from '../../shared/compare-slider';
+import { Dropzone } from '../../shared/dropzone';
+import { ProblemAlert } from '../../shared/problem-alert';
+import { bytes } from '../../shared/format';
+
+type Mode = 'text' | 'file';
+
+function strength(pw: string): { label: string; cls: string } {
+  if (!pw) return { label: '', cls: '' };
+  let classes = 0;
+  if (/[a-z]/.test(pw)) classes++;
+  if (/[A-Z]/.test(pw)) classes++;
+  if (/[0-9]/.test(pw)) classes++;
+  if (/[^A-Za-z0-9]/.test(pw)) classes++;
+  const score = pw.length * (1 + classes / 2);
+  if (score < 20) return { label: 'Weak', cls: 'danger' };
+  if (score < 40) return { label: 'Fair', cls: 'warn' };
+  return { label: 'Strong', cls: 'ok' };
+}
+
+@Component({
+  selector: 'app-embed',
+  imports: [FormsModule, DecimalPipe, RouterLink, Dropzone, CapacityMeter, CompareSlider, ProblemAlert],
+  template: `
+    <div class="panel-header">
+      <div><h1>Image Steganography</h1>
+        <div class="muted">Hide text or a file inside a lossless PNG/BMP cover. The original cover is preserved unchanged.</div></div>
+    </div>
+
+    <div class="grid-2">
+      <section class="stack">
+        <div class="panel">
+          <h3>1 · Cover image</h3>
+          <app-dropzone label="Drop a PNG or BMP cover image" hint="Lossless formats only · max 40 MB"
+                        accept="image/png,image/bmp" [maxBytes]="40 * 1048576" (fileChange)="setCover($event)" />
+          @if (coverUrl()) { <img class="preview" [src]="coverUrl()" alt="Cover preview" /> }
+        </div>
+
+        <div class="panel">
+          <h3>2 · Payload</h3>
+          <div class="seg" role="group" aria-label="Payload type">
+            <button type="button" [class.on]="mode() === 'text'" (click)="mode.set('text')">Text message</button>
+            <button type="button" [class.on]="mode() === 'file'" (click)="mode.set('file')">File</button>
+          </div>
+          @if (mode() === 'text') {
+            <label class="field top">Message
+              <textarea [ngModel]="text()" (ngModelChange)="text.set($event)" name="text"
+                        placeholder="Type the message to hide"></textarea></label>
+            <div class="muted small">{{ payloadSize() | number }} bytes (UTF-8)</div>
+          } @else {
+            <div class="top"><app-dropzone label="Drop the file to hide" hint="PDF, ZIP, images, documents · executables are refused"
+                          [maxBytes]="16 * 1048576" (fileChange)="payloadFile.set($event)" /></div>
+          }
+        </div>
+
+        <div class="panel">
+          <h3>3 · Protection</h3>
+          <div class="grid-2">
+            <label class="field">Algorithm
+              <select [ngModel]="algorithm()" (ngModelChange)="algorithm.set($event)" name="algorithm">
+                @for (a of algorithms(); track a.id) {
+                  <option [value]="a.id" [disabled]="a.status !== 'available'">{{ a.name }}{{ a.status !== 'available' ? ' (planned)' : '' }}</option>
+                }
+              </select></label>
+            <label class="field">Profile
+              <select [ngModel]="profile()" (ngModelChange)="profile.set($event)" name="profile">
+                <option value="marked">Marked (identifiable header)</option>
+                <option value="stealth">Stealth (no visible structure, password required)</option>
+              </select></label>
+          </div>
+          @if (selectedAlgo(); as a) { <p class="muted small">{{ a.summary }}</p> }
+          <label class="check"><input type="checkbox" [ngModel]="encrypt()" (ngModelChange)="encrypt.set($event)"
+                 name="encrypt" [disabled]="profile() === 'stealth'" /> Encrypt with AES-256-GCM (Argon2id key derivation)</label>
+          @if (encrypt() || profile() === 'stealth') {
+            <div class="grid-2 top">
+              <label class="field">Password
+                <input type="password" [ngModel]="password()" (ngModelChange)="password.set($event)" name="pw"
+                       autocomplete="new-password" /></label>
+              <label class="field">Confirm password
+                <input type="password" [ngModel]="confirm()" (ngModelChange)="confirm.set($event)" name="pw2"
+                       autocomplete="new-password" /></label>
+            </div>
+            <div class="row small top">
+              @if (pwStrength().label) { <span class="badge {{ pwStrength().cls }}">{{ pwStrength().label }} (estimate)</span> }
+              @if (confirm() && confirm() !== password()) { <span class="badge danger">Passwords differ</span> }
+              <span class="muted">The password is never stored. Without it, the payload cannot be recovered.</span>
+            </div>
+          }
+          <label class="check top"><input type="checkbox" [ngModel]="compress()" (ngModelChange)="compress.set($event)"
+                 name="compress" /> Compress payload when it reduces size</label>
+        </div>
+      </section>
+
+      <section class="stack">
+        <div class="panel">
+          <div class="panel-header"><h3>Capacity</h3>
+            @if (capacityBusy()) { <span class="muted small">calculating…</span> }</div>
+          <app-capacity-meter [report]="capacity()" />
+          @if (compress()) { <p class="muted small">Capacity is shown for the uncompressed size; compressible payloads may use less.</p> }
+          <app-problem [problem]="capacityProblem()" />
+        </div>
+
+        <div class="panel">
+          <button class="btn primary wide" (click)="embed()" [disabled]="!canEmbed() || busy()">
+            {{ busy() ? 'Embedding…' : 'Embed payload' }}</button>
+          <app-problem [problem]="problem()" />
+        </div>
+
+        @if (result(); as r) {
+          <div class="panel">
+            <div class="panel-header"><h2>Stego image created</h2>
+              <span class="badge ok">Success</span></div>
+            <div class="grid-4 stats">
+              <div class="stat"><div class="label">PSNR</div><div class="value">{{ r.quality.psnr_db === null ? '∞' : (r.quality.psnr_db | number:'1.1-2') }}</div><div class="sub">dB</div></div>
+              <div class="stat"><div class="label">SSIM</div><div class="value">{{ r.quality.ssim | number:'1.4-4' }}</div><div class="sub">1.0 = identical</div></div>
+              <div class="stat"><div class="label">Changed values</div><div class="value">{{ r.quality.changed_values | number }}</div><div class="sub">of {{ r.quality.total_values | number }}</div></div>
+              <div class="stat"><div class="label">Max change</div><div class="value">±{{ r.quality.max_abs_change }}</div><div class="sub">grey levels</div></div>
+            </div>
+            <dl class="kv top">
+              <dt>Operation</dt><dd><a [routerLink]="['/operations', r.operation_id]">{{ r.operation_id }}</a></dd>
+              <dt>Algorithm</dt><dd>{{ r.algorithm }} · {{ r.profile }}</dd>
+              <dt>Protection</dt><dd>{{ r.encrypted ? 'AES-256-GCM + Argon2id' : 'None (plaintext)' }}{{ r.compressed ? ' · zlib' : '' }}</dd>
+              <dt>Payload</dt><dd>{{ fmt(r.payload_bytes) }} · {{ r.payload_type }}</dd>
+              <dt>Payload SHA-256</dt><dd class="hash">{{ r.payload_sha256 }}</dd>
+              <dt>Cover SHA-256</dt><dd class="hash">{{ r.cover_file.sha256 }}</dd>
+              <dt>Stego SHA-256</dt><dd class="hash">{{ r.stego_file.sha256 }}</dd>
+              <dt>Frame</dt><dd>{{ r.frame_bytes | number }} bytes embedded · {{ r.capacity.embedding_rate_bpc | number:'1.0-4' }} bpc</dd>
+            </dl>
+            @if (!r.encrypted) { <div class="alert warn small top">The payload is not encrypted. Anyone who extracts it can read it.</div> }
+            <div class="row top">
+              <a class="btn primary" [href]="downloadUrl()" download>Download stego PNG</a>
+              <a class="btn" routerLink="/stego/extract">Test extraction</a>
+            </div>
+          </div>
+          @if (coverUrl() && stegoUrl()) {
+            <div class="panel"><h3>Visual comparison</h3>
+              <app-compare-slider [before]="coverUrl()!" [after]="stegoUrl()!" />
+              <p class="muted small">LSB changes alter each value by at most one level and are not visible. Zoom to inspect pixels.</p>
+            </div>
+          }
+        }
+      </section>
+    </div>
+  `,
+  styles: `
+    .preview { margin-top: 12px; max-width: 100%; max-height: 260px; border-radius: var(--radius); border: 1px solid var(--line); }
+    .top { margin-top: 12px; display: block; }
+    .row.top { display: flex; }
+    .wide { width: 100%; padding: 12px; font-size: 15px; }
+    .stats .value { font-size: 18px; }
+  `,
+})
+export class Embed implements OnDestroy {
+  private readonly api = inject(ApiService);
+
+  protected readonly algorithms = signal<AlgorithmInfo[]>([]);
+  protected readonly algorithm = signal('image.lsb.sequential.v1');
+  protected readonly cover = signal<File | null>(null);
+  protected readonly coverUrl = signal<string | null>(null);
+  protected readonly mode = signal<Mode>('text');
+  protected readonly text = signal('');
+  protected readonly payloadFile = signal<File | null>(null);
+  protected readonly encrypt = signal(true);
+  protected readonly password = signal('');
+  protected readonly confirm = signal('');
+  protected readonly profile = signal<'marked' | 'stealth'>('marked');
+  protected readonly compress = signal(true);
+
+  protected readonly capacity = signal<CapacityReport | null>(null);
+  protected readonly capacityBusy = signal(false);
+  protected readonly capacityProblem = signal<Problem | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly problem = signal<Problem | null>(null);
+  protected readonly result = signal<EmbedResponse | null>(null);
+  protected readonly stegoUrl = signal<string | null>(null);
+
+  protected readonly selectedAlgo = computed(() => this.algorithms().find((a) => a.id === this.algorithm()));
+  protected readonly payloadSize = computed(() =>
+    this.mode() === 'text' ? new TextEncoder().encode(this.text()).length : (this.payloadFile()?.size ?? 0));
+  protected readonly needsPassword = computed(() => this.encrypt() || this.profile() === 'stealth');
+  protected readonly pwStrength = computed(() => strength(this.password()));
+  protected readonly canEmbed = computed(() => {
+    if (!this.cover()) return false;
+    if (this.mode() === 'file' && !this.payloadFile()) return false;
+    if (this.needsPassword() && (!this.password() || this.password() !== this.confirm())) return false;
+    return this.capacity()?.fits !== false;
+  });
+  protected readonly downloadUrl = computed(() => {
+    const r = this.result();
+    return r ? this.api.downloadUrl(r.stego_file.id) : '';
+  });
+  protected readonly fmt = bytes;
+
+  private readonly capacityTrigger = new Subject<void>();
+  private readonly sub: Subscription;
+
+  constructor() {
+    this.api.algorithms().subscribe({
+      next: (r) => this.algorithms.set(r.algorithms.filter((a) => a.media === 'image')),
+    });
+    this.sub = this.capacityTrigger.pipe(
+      debounceTime(250),
+      switchMap(() => {
+        const cover = this.cover();
+        if (!cover) return of(null);
+        const fd = new FormData();
+        fd.append('cover', cover);
+        fd.append('algorithm', this.algorithm());
+        fd.append('payload_bytes', String(this.payloadSize()));
+        fd.append('payload_kind', this.mode());
+        if (this.mode() === 'file' && this.payloadFile()) fd.append('payload_filename', this.payloadFile()!.name);
+        fd.append('encrypted', String(this.needsPassword()));
+        fd.append('profile', this.profile());
+        this.capacityBusy.set(true);
+        return this.api.capacity(fd).pipe(catchError((e) => {
+          this.capacityProblem.set(toProblem(e));
+          return of(null);
+        }));
+      }),
+    ).subscribe((r) => {
+      this.capacityBusy.set(false);
+      if (r) { this.capacityProblem.set(null); this.capacity.set(r.capacity); }
+    });
+    effect(() => {
+      this.cover(); this.algorithm(); this.payloadSize(); this.needsPassword(); this.profile(); this.mode(); this.payloadFile();
+      this.capacityTrigger.next();
+    });
+    effect(() => { if (this.profile() === 'stealth') this.encrypt.set(true); });
+  }
+
+  protected setCover(f: File | null): void {
+    this.revoke(this.coverUrl());
+    this.cover.set(f);
+    this.coverUrl.set(f ? URL.createObjectURL(f) : null);
+    if (!f) this.capacity.set(null);
+  }
+
+  protected embed(): void {
+    const cover = this.cover();
+    if (!cover) return;
+    const fd = new FormData();
+    fd.append('cover', cover);
+    fd.append('algorithm', this.algorithm());
+    fd.append('profile', this.profile());
+    fd.append('compress', String(this.compress()));
+    if (this.mode() === 'text') fd.append('text', this.text());
+    else if (this.payloadFile()) fd.append('payload_file', this.payloadFile()!);
+    if (this.needsPassword()) fd.append('password', this.password());
+    this.busy.set(true);
+    this.problem.set(null);
+    this.result.set(null);
+    this.revoke(this.stegoUrl());
+    this.stegoUrl.set(null);
+    this.api.embed(fd).subscribe({
+      next: (r) => {
+        this.result.set(r);
+        this.busy.set(false);
+        this.password.set('');
+        this.confirm.set('');
+        this.api.fileBlob(r.stego_file.id).subscribe((b) => this.stegoUrl.set(URL.createObjectURL(b)));
+      },
+      error: (e) => { this.problem.set(toProblem(e)); this.busy.set(false); },
+    });
+  }
+
+  private revoke(url: string | null): void {
+    if (url) URL.revokeObjectURL(url);
+  }
+
+  ngOnDestroy(): void {
+    this.sub.unsubscribe();
+    this.revoke(this.coverUrl());
+    this.revoke(this.stegoUrl());
+  }
+}

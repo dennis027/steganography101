@@ -288,3 +288,20 @@ def test_report_timestamp_filter():
     assert ts("2026-12-07T20:05:42.623718+00:00") == "2026-12-07 20:05:42 UTC"
     assert ts("2026-12-07T22:05:42+02:00") == "2026-12-07 20:05:42 UTC"
     assert ts(None) == "" and ts("not a date") == "not a date"
+
+
+@pytest.mark.django_db
+def test_analysis_refuses_unsupported_evidence_media(client_for):
+    from tests.api.test_audio_stego import wav_upload
+
+    c = client_for("investigator")
+    case = _case(c)
+    doc = c.post(f"/api/v1/cases/{case['id']}/evidence",
+                 {"file": upload(b"%PDF-1.4\n%%EOF\n", "memo.pdf", "application/pdf"),
+                  "source_description": "Email attachment"}, format="multipart").json()
+    resp = c.post(f"/api/v1/evidence/{doc['id']}/analyze", {"method": "statistical"}, format="json")
+    assert resp.status_code == 415 and "document" in resp.json()["detail"]
+    wav = c.post(f"/api/v1/cases/{case['id']}/evidence",
+                 {"file": wav_upload(), "source_description": "Voicemail"}, format="multipart").json()
+    assert c.post(f"/api/v1/evidence/{wav['id']}/analyze", {"method": "ml"},
+                  format="json").status_code == 415

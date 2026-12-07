@@ -231,8 +231,13 @@ class EvidenceAnalyzeView(APIView):
         svc.require_write(item.case, request.user)
         ser = AnalyzeEvidenceSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        data = svc.evidence_bytes(item)
+        kind = item.stored_file.media_kind
         method = ser.validated_data["method"]
+        if kind not in ("IMAGE", "AUDIO") or (method == "ml" and kind != "IMAGE"):
+            raise ApiProblem("UNSUPPORTED_MEDIA", "This analysis does not apply to this evidence",
+                             "Statistical analysis supports images and WAV audio; the ML model "
+                             f"supports images only. This item is {kind.lower()}.", 415)
+        data = svc.evidence_bytes(item)
         if method == "ml":
             from apps.ml_registry import services as ml_svc
             from umbra.ml.model import DEFAULT_MODEL

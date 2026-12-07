@@ -55,7 +55,7 @@ import { CUSTODY_UI, canWrite, custodyBreaks } from './cases-util';
 
         <div class="panel">
           <div class="panel-header"><h3>Analyses</h3>
-            @if (write()) {
+            @if (write() && analysable()) {
               <div class="row">
                 <button class="btn" (click)="analyze('statistical')" [disabled]="busy() || e.integrity_status === 'MISMATCH'">Statistical</button>
                 @if (isImage()) {
@@ -64,7 +64,12 @@ import { CUSTODY_UI, canWrite, custodyBreaks } from './cases-util';
               </div>
             }
           </div>
-          <div class="muted small">Runs on the registered original, never a copy. Each run is logged in the custody chain below.</div>
+          @if (analysable()) {
+            <div class="muted small">Runs on the registered original, never a copy. Each run is logged in the custody chain below.</div>
+          } @else {
+            <div class="muted small">No detector applies to {{ e.file.media_kind.toLowerCase() }} files: statistical analysis covers
+              images and WAV audio, and the ML model covers images.</div>
+          }
           @if (running()) { <div class="alert info small top">Analysis {{ running() }}…</div> }
           @if (!e.operations.length) { <div class="muted top">No analyses yet.</div> }
           @else {
@@ -137,6 +142,7 @@ export class EvidenceDetailPage {
     return !!e && canWrite(e.my_role, e.case_status, this.auth.user()?.roles ?? []);
   });
   protected readonly isImage = computed(() => this.e()?.file.media_kind === 'IMAGE');
+  protected readonly analysable = computed(() => ['IMAGE', 'AUDIO'].includes(this.e()?.file.media_kind ?? ''));
   protected readonly breaks = computed(() => custodyBreaks(this.custody(), this.e()?.registered_sha256 ?? ''));
 
   constructor() {

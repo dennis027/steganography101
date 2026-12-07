@@ -42,7 +42,7 @@ Frontend: `features/stego-image/{compare,compare-util,algorithm-groups,embed}.ts
 ## Tests & results
 | Suite | Result |
 |---|---|
-| Engine | **232 passed** (+ 2 robustness) · 92 % coverage · ruff + mypy --strict clean |
+| Engine | **231 passed** (+ 2 robustness, run with `-m robustness`) · 92 % coverage · ruff + mypy --strict clean |
 | Backend | **109 passed** · 92 % coverage (8 algorithms × API embed/extract, compare, authz matrix 9 endpoints × 6 roles) |
 | Frontend (Vitest) | **14 passed**; production build clean |
 | E2E | Phase 3.5 slice **PASSED** (regression); Phase 4 **PASSED** (keyed embed locks encryption; 8/8 verified comparisons, 8 difference maps) |

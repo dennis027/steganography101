@@ -110,3 +110,11 @@ def test_cli_analyze(tmp_path, capsys):
     rep = json.loads(capsys.readouterr().out)
     assert rep["verdict"] == "STRONG" and rep["signature"]["format"] == "Umbra marked container"
     assert "histogram" not in rep["overall"]
+
+
+def test_cli_classify(tmp_path, capsys):
+    cover = tmp_path / "c.png"
+    cover.write_bytes(encode(natural_like(48, 48)))
+    assert main(["classify", str(cover)]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert 0 <= out["probability"] <= 1 and out["model_id"] == "umbra-steg-hgb-v1"

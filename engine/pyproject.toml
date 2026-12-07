@@ -30,7 +30,7 @@ umbra = "umbra.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-umbra = ["py.typed"]
+umbra = ["py.typed", "ml/models/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

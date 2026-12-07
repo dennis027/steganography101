@@ -81,6 +81,17 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_classify(args: argparse.Namespace) -> int:
+    from .image.io import LoadedImage
+    from .ml.model import DEFAULT_MODEL, classify
+
+    obj = _load(args.file)
+    if not isinstance(obj, LoadedImage):
+        raise SystemExit("ML classification supports images only")
+    _print(classify(obj, args.model or DEFAULT_MODEL).to_dict())
+    return 0
+
+
 def _password(args: argparse.Namespace) -> str | None:
     """Passwords come from stdin or an interactive prompt, never from argv (visible in ps)."""
     if getattr(args, "password_stdin", False):
@@ -206,6 +217,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("file")
     s.add_argument("--full", action="store_true", help="Include histograms and chi-square curves")
     s.set_defaults(func=cmd_analyze)
+
+    s = sub.add_parser("classify", help="ML steganalysis probability for an image")
+    s.add_argument("file")
+    s.add_argument("--model", help="Model id (default: the shipped model)")
+    s.set_defaults(func=cmd_classify)
 
     s = sub.add_parser("compare", help="Embed with several algorithms and compare (verified)")
     s.add_argument("cover")

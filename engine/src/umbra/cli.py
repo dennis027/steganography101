@@ -69,6 +69,18 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_analyze(args: argparse.Namespace) -> int:
+    from .analysis.report import analyze
+
+    rep = analyze(_load(args.file)).to_dict()
+    if not args.full:
+        for ch in [rep["overall"], *rep["channels"]]:
+            ch.pop("histogram", None)
+            ch["chi_square"].pop("curve", None)
+    _print(rep)
+    return 0
+
+
 def _password(args: argparse.Namespace) -> str | None:
     """Passwords come from stdin or an interactive prompt, never from argv (visible in ps)."""
     if getattr(args, "password_stdin", False):
@@ -189,6 +201,11 @@ def build_parser() -> argparse.ArgumentParser:
     _password_args(s)
     s.add_argument("--profile", choices=["marked", "stealth"], default=None)
     s.set_defaults(func=cmd_extract)
+
+    s = sub.add_parser("analyze", help="Statistical steganalysis of an image or WAV file")
+    s.add_argument("file")
+    s.add_argument("--full", action="store_true", help="Include histograms and chi-square curves")
+    s.set_defaults(func=cmd_analyze)
 
     s = sub.add_parser("compare", help="Embed with several algorithms and compare (verified)")
     s.add_argument("cover")

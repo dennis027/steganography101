@@ -5,8 +5,9 @@ checks the SHA-256, so a reported result is always a *verified* round trip.
 Nothing is estimated: if an algorithm cannot hold the payload or fails, the run
 says so with the engine's error code.
 
-Detectability scores (chi-square, RS, SPA, ML) are added by the steganalysis
-phase; until then ``detectability`` is ``None``, never a placeholder number.
+Each verified stego output is also run through the statistical steganalysis
+detectors (chi-square, RS, SPA), so ``detectability`` reports what a defender
+would measure on it, including when the detectors are blind to the method.
 """
 
 from __future__ import annotations
@@ -106,5 +107,19 @@ def _execute(run: AlgorithmRun, cover: pipeline.CarrierMedia, payload: pipeline.
     if not run.roundtrip_verified:
         run.status = "failed"
         run.error_code = "ROUNDTRIP_MISMATCH"
+    if run.status == "ok":
+        run.detectability = _detectability(res.stego)
     if keep_stego:
         run.stego = res.stego
+
+
+def _detectability(stego: Any) -> dict[str, Any]:
+    from .analysis.report import analyze
+
+    rep = analyze(stego)
+    o = rep.overall
+    return {"verdict": rep.verdict, "estimated_rate": rep.estimated_rate,
+            "rs_rate": o.rs.rate if o.rates_applicable else None,
+            "spa_rate": o.spa.rate if o.rates_applicable else None,
+            "chi_square_p": o.chi_square.p_value if o.chi_square.applicable else None,
+            "signature": rep.signature is not None}

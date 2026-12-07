@@ -48,6 +48,24 @@ def cmd_capacity(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_compare(args: argparse.Namespace) -> int:
+    from .benchmark import compare_algorithms
+
+    img = _load(args.cover)
+    if (args.text is None) == (args.file is None):
+        print("error: exactly one of --text or --file is required", file=sys.stderr)
+        return 2
+    if args.text is not None:
+        payload = pipeline.Payload.from_text(args.text)
+    else:
+        fp = Path(args.file)
+        payload = pipeline.Payload.from_file(fp.read_bytes(), fp.name)
+    runs = compare_algorithms(img, payload, args.algorithm or None, password=_password(args),
+                              with_ssim=not args.no_ssim)
+    _print([r.to_dict() for r in runs])
+    return 0
+
+
 def _password(args: argparse.Namespace) -> str | None:
     """Passwords come from stdin or an interactive prompt, never from argv (visible in ps)."""
     if getattr(args, "password_stdin", False):
@@ -167,6 +185,15 @@ def build_parser() -> argparse.ArgumentParser:
     _password_args(s)
     s.add_argument("--profile", choices=["marked", "stealth"], default=None)
     s.set_defaults(func=cmd_extract)
+
+    s = sub.add_parser("compare", help="Embed with several algorithms and compare (verified)")
+    s.add_argument("cover")
+    s.add_argument("--text")
+    s.add_argument("--file")
+    s.add_argument("--algorithm", action="append", help="Repeat to choose; default: all")
+    s.add_argument("--no-ssim", action="store_true")
+    _password_args(s)
+    s.set_defaults(func=cmd_compare)
     return p
 
 

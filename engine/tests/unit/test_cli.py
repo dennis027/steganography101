@@ -72,3 +72,13 @@ def test_cli_encrypted_password_from_stdin(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO("wrong\n"))
     assert main(["extract", str(out), "--password-stdin"]) == 1
     assert json.loads(capsys.readouterr().out)["error"] == "NO_PAYLOAD_OR_WRONG_PASSWORD"
+
+
+def test_cli_compare(tmp_path, capsys):
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(encode(natural_like(64, 64)))
+    assert main(["compare", str(cover), "--text", "cmp", "--no-ssim",
+                 "--algorithm", "image.lsb.sequential.v1", "--algorithm", "image.dct.qim.v1"]) == 0
+    runs = json.loads(capsys.readouterr().out)
+    assert [r["algorithm"] for r in runs] == ["image.lsb.sequential.v1", "image.dct.qim.v1"]
+    assert all(r["status"] == "ok" and r["roundtrip_verified"] for r in runs)

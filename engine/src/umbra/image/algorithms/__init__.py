@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from ...core.errors import InvalidParameter
 from .base import ImageAlgorithm
+from .lsb_adaptive import AdaptiveLSB
+from .lsb_kbit import ThreeBitLSB, TwoBitLSB
 from .lsb_random import MatchingLSB, RandomLSB
 from .lsb_sequential import SequentialLSB
 
@@ -34,5 +36,8 @@ def list_algorithms() -> list[ImageAlgorithm]:
 register(SequentialLSB())
 register(RandomLSB())
 register(MatchingLSB())
+register(TwoBitLSB())
+register(ThreeBitLSB())
+register(AdaptiveLSB())
 
 __all__ = ["ImageAlgorithm", "get_algorithm", "get_algorithm_by_code", "list_algorithms"]

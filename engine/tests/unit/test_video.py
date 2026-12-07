@@ -90,6 +90,8 @@ def test_embed_extract(algo):
     res = pipeline.embed(cover, pipeline.Payload.from_text(MESSAGE), algo, password="pw",
                          kdf_params=FAST, with_ssim=False)
     assert res.quality.max_abs_change == 1 and res.quality.psnr_db > 50
+    rep = pipeline.capacity_report(cover, algo, encrypted=True)
+    assert rep.media == "video" and rep.frames == 12 and rep.theoretical_bits == 12 * 48 * 64 * 3
     stego = load_media(save_media(res.stego))
     out = pipeline.extract(stego, password="pw")
     assert out.text == MESSAGE and out.algorithm == algo and out.integrity_verified

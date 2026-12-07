@@ -43,11 +43,19 @@ function strength(pw: string): { label: string; cls: string } {
     <div class="grid-2">
       <section class="stack">
         <div class="panel">
-          <h3>1 · Cover {{ media === 'audio' ? 'audio' : 'image' }}</h3>
+          <h3>1 · Cover {{ ui.noun }}</h3>
           <app-dropzone [label]="ui.coverLabel" [hint]="ui.coverHint"
                         [accept]="ui.accept" [maxBytes]="ui.maxBytes" (fileChange)="setCover($event)" />
           @if (coverUrl()) {
-            @if (media === 'audio') {
+            @if (media === 'video') {
+              @if (coverInfo(); as v) {
+                <dl class="kv top" data-testid="video-info">
+                  <dt>Frames</dt><dd>{{ v['frames'] | number }} × {{ v['width'] }}×{{ v['height'] }} at {{ v['fps'] }} fps ({{ v['duration_s'] }} s)</dd>
+                  <dt>Source</dt><dd>{{ v['source_codec'] }} in {{ v['source_container'] }}{{ v['audio']?.length ? ' · audio ' + v['audio'].join(', ') : ' · no audio' }}</dd>
+                </dl>
+              }
+              <p class="muted small">No preview: browsers cannot play lossless FFV1. The details come from the server's probe.</p>
+            } @else if (media === 'audio') {
               <audio class="player" controls [src]="coverUrl()" aria-label="Cover audio"></audio>
               @if (coverWav(); as w) { <app-waveform [wav]="w" /> }
               @if (wavError()) { <p class="muted small">Waveform preview unavailable: {{ wavError() }}</p> }
@@ -152,7 +160,7 @@ function strength(pw: string): { label: string; cls: string } {
 
         @if (result(); as r) {
           <div class="panel">
-            <div class="panel-header"><h2>{{ media === 'audio' ? 'Stego audio created' : 'Stego image created' }}</h2>
+            <div class="panel-header"><h2>Stego {{ ui.noun }} created</h2>
               <span class="badge ok">Success</span></div>
             @if (media === 'audio') {
             <div class="grid-4 stats">
@@ -160,6 +168,13 @@ function strength(pw: string): { label: string; cls: string } {
               <div class="stat"><div class="label">PSNR</div><div class="value">{{ r.quality.psnr_db === null ? '∞' : (r.quality.psnr_db | number:'1.1-1') }}</div><div class="sub">dB re full scale</div></div>
               <div class="stat"><div class="label">Changed samples</div><div class="value">{{ r.quality.changed_values | number }}</div><div class="sub">of {{ r.quality.total_values | number }}</div></div>
               <div class="stat"><div class="label">Max change</div><div class="value">±{{ r.quality.max_abs_change }}</div><div class="sub">LSB steps</div></div>
+            </div>
+            } @else if (media === 'video') {
+            <div class="grid-4 stats">
+              <div class="stat"><div class="label">PSNR</div><div class="value">{{ r.quality.psnr_db === null ? '∞' : (r.quality.psnr_db | number:'1.1-2') }}</div><div class="sub">dB, all frames</div></div>
+              <div class="stat"><div class="label">Frames changed</div><div class="value">{{ vq(r)['frames_changed'] | number }}</div><div class="sub">of {{ vq(r)['frames_total'] | number }}</div></div>
+              <div class="stat"><div class="label">Changed values</div><div class="value">{{ r.quality.changed_values | number }}</div><div class="sub">of {{ r.quality.total_values | number }}</div></div>
+              <div class="stat"><div class="label">Max change</div><div class="value">±{{ r.quality.max_abs_change }}</div><div class="sub">grey levels</div></div>
             </div>
             } @else {
             <div class="grid-4 stats">
@@ -239,6 +254,8 @@ export class Embed implements OnDestroy {
   protected readonly ecc = signal<'none' | 'low' | 'medium' | 'high'>('none');
 
   protected readonly capacity = signal<CapacityReport | null>(null);
+  /** Server-probed cover properties (video has no in-browser preview). */
+  protected readonly coverInfo = signal<Record<string, any> | null>(null);
   protected readonly capacityBusy = signal(false);
   protected readonly capacityProblem = signal<Problem | null>(null);
   protected readonly busy = signal(false);
@@ -266,6 +283,10 @@ export class Embed implements OnDestroy {
     return r ? this.api.downloadUrl(r.stego_file.id) : '';
   });
   protected readonly fmt = bytes;
+  /** Video quality carries frame counts that the image quality type does not declare. */
+  protected vq(r: EmbedResponse): Record<string, number> {
+    return r.quality as unknown as Record<string, number>;
+  }
 
   private readonly capacityTrigger = new Subject<void>();
   private readonly sub: Subscription;
@@ -296,7 +317,7 @@ export class Embed implements OnDestroy {
       }),
     ).subscribe((r) => {
       this.capacityBusy.set(false);
-      if (r) { this.capacityProblem.set(null); this.capacity.set(r.capacity); }
+      if (r) { this.capacityProblem.set(null); this.capacity.set(r.capacity); this.coverInfo.set(r.image ?? null); }
     });
     effect(() => {
       this.cover(); this.algorithm(); this.payloadSize(); this.needsPassword(); this.profile(); this.mode(); this.payloadFile();
@@ -310,7 +331,7 @@ export class Embed implements OnDestroy {
     this.revoke(this.coverUrl());
     this.cover.set(f);
     this.coverUrl.set(f ? URL.createObjectURL(f) : null);
-    if (!f) this.capacity.set(null);
+    if (!f) { this.capacity.set(null); this.coverInfo.set(null); }
     this.coverWav.set(null);
     this.wavError.set('');
     if (f && this.media === 'audio') {

@@ -41,7 +41,8 @@ class CapacityReport:
     warnings: list[str] = field(default_factory=list)
     media: str = "image"
     sample_rate: int | None = None  # audio only
-    duration_s: float | None = None  # audio only
+    duration_s: float | None = None  # audio and video
+    frames: int | None = None  # video only
     ecc_nsym: int = 0  # Reed–Solomon parity bytes per codeword (0 = no error correction)
 
     def to_dict(self) -> dict[str, Any]:

@@ -25,6 +25,9 @@ import { CapacityReport } from '../core/models';
         @if (r.media === 'audio') {
           <dt>Audio</dt><dd>{{ r.duration_s | number:'1.0-2' }} s · {{ r.sample_rate | number }} Hz · {{ r.width | number }} frames · {{ r.channels_used.join('/') }}</dd>
           <dt>Theoretical capacity</dt><dd>{{ r.theoretical_bits | number }} bits ({{ r.bits_per_channel }} bit/sample)</dd>
+        } @else if (r.media === 'video') {
+          <dt>Video</dt><dd>{{ r.frames | number }} frames × {{ r.width }} × {{ r.height }} · {{ r.channels_used.join('') }} · {{ r.duration_s | number:'1.0-2' }} s</dd>
+          <dt>Theoretical capacity</dt><dd>{{ r.theoretical_bits | number }} bits ({{ r.bits_per_channel }} bit/channel)</dd>
         } @else {
           <dt>Dimensions</dt><dd>{{ r.width }} × {{ r.height }} · {{ r.channels_used.join('') }}</dd>
           <dt>Theoretical capacity</dt><dd>{{ r.theoretical_bits | number }} bits ({{ r.bits_per_channel }} bit/channel)</dd>

@@ -240,6 +240,7 @@ def capacity_report(
         media=image.media,
         sample_rate=dims.get("sample_rate"),
         duration_s=dims.get("duration_s"),
+        frames=dims.get("frames") if image.media == "video" else None,
         ecc_nsym=nsym,
     )
 

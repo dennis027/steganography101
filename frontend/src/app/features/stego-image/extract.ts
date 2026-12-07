@@ -27,7 +27,7 @@ const HINTS: Record<string, string> = {
     <div class="grid-2">
       <section class="stack">
         <div class="panel">
-          <h3>Stego {{ media === 'audio' ? 'audio' : 'image' }}</h3>
+          <h3>Stego {{ ui.noun }}</h3>
           <app-dropzone [label]="ui.stegoLabel" [accept]="ui.accept" [maxBytes]="ui.maxBytes"
                         (fileChange)="stego.set($event)" />
         </div>

@@ -29,17 +29,17 @@ export class ApiService {
     return this.http.get<{ algorithms: AlgorithmInfo[] }>(`${API}/algorithms`);
   }
 
-  capacity(form: FormData, media: 'image' | 'audio' = 'image'): Observable<any> {
+  capacity(form: FormData, media: 'image' | 'audio' | 'video' = 'image'): Observable<any> {
     return this.http.post(`${API}/stego/${media}/capacity`, form);
   }
   compare(form: FormData): Observable<CompareResponse> {
     return this.http.post<CompareResponse>(`${API}/stego/image/compare`, form);
   }
 
-  embed(form: FormData, media: 'image' | 'audio' = 'image'): Observable<EmbedResponse> {
+  embed(form: FormData, media: 'image' | 'audio' | 'video' = 'image'): Observable<EmbedResponse> {
     return this.http.post<EmbedResponse>(`${API}/stego/${media}/embed`, form);
   }
-  extract(form: FormData, media: 'image' | 'audio' = 'image'): Observable<ExtractResponse> {
+  extract(form: FormData, media: 'image' | 'audio' | 'video' = 'image'): Observable<ExtractResponse> {
     return this.http.post<ExtractResponse>(`${API}/stego/${media}/extract`, form);
   }
 

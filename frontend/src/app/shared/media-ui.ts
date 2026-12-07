@@ -1,6 +1,7 @@
-export type Media = 'image' | 'audio';
+export type Media = 'image' | 'audio' | 'video';
 
 export interface MediaUi {
+  noun: string;
   title: string;
   extractTitle: string;
   description: string;
@@ -19,6 +20,7 @@ export interface MediaUi {
 /** Per-media wording and limits for the shared embed/extract pages (limits mirror the API). */
 export const MEDIA_UI: Record<Media, MediaUi> = {
   image: {
+    noun: 'image',
     title: 'Image Steganography',
     extractTitle: 'Image Extraction',
     description: 'Hide text or a file inside a lossless PNG/BMP cover. The original cover is preserved unchanged.',
@@ -34,6 +36,7 @@ export const MEDIA_UI: Record<Media, MediaUi> = {
     damage: 'the image was re-encoded, resized or edited',
   },
   audio: {
+    noun: 'audio',
     title: 'Audio Steganography',
     extractTitle: 'Audio Extraction',
     description: 'Hide text or a file in the sample LSBs of an uncompressed PCM WAV file. The original is preserved unchanged.',
@@ -47,5 +50,22 @@ export const MEDIA_UI: Record<Media, MediaUi> = {
     embedRoute: '/stego/audio',
     extractRoute: '/stego/audio/extract',
     damage: 'the audio was converted to MP3/AAC, resampled, normalised or edited',
+  },
+  video: {
+    noun: 'video',
+    title: 'Video Steganography',
+    extractTitle: 'Video Extraction',
+    description: 'Hide text or a file in the RGB LSBs of every frame. Any input is decoded once; the output is lossless FFV1 in MKV, '
+      + 'with audio copied unchanged. The original upload is preserved.',
+    accept: 'video/x-matroska,video/webm,video/mp4,video/quicktime,video/x-msvideo,.mkv,.webm,.mp4,.mov,.avi',
+    coverLabel: 'Drop an MKV, WebM, MP4, MOV or AVI cover',
+    coverHint: 'Short clips · up to 30 million pixel-frames · max 64 MB',
+    stegoLabel: 'Drop the stego MKV (FFV1)',
+    maxBytes: 64 * 1048576,
+    defaultAlgorithm: 'video.ffv1.lsb.v1',
+    output: 'MKV',
+    embedRoute: '/stego/video',
+    extractRoute: '/stego/video/extract',
+    damage: 'the video was re-encoded (H.264, VP9, a streaming site), trimmed or edited',
   },
 };

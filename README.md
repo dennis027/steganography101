@@ -22,7 +22,8 @@ evidence and reports.
 | 9 | Video steganography: frame LSB with lossless FFV1 output, hardened ffmpeg handling | ✅ [report](docs/phases/phase-9.md) |
 | 10 | Cases, evidence, append-only chain of custody, typed findings, PDF/JSON reports | ✅ [report](docs/phases/phase-10.md) |
 | 11 | Analytics dashboard, user & role administration, effective-limits view | ✅ [report](docs/phases/phase-11.md) |
-| 12–13 | Hardening, deployment | Planned |
+| 12 | Hardening: CSP, retention sweeper, least-privilege DB role, mypy, security probe, perf baseline | ✅ [report](docs/phases/phase-12.md) |
+| 13 | Deployment, backups, demo data, user guide | Planned |
 
 Features that are not built yet appear in the UI with a **Planned** label and are never simulated.
 
@@ -34,7 +35,7 @@ docker compose exec -e UMBRA_DEMO_PASSWORD='choose-one' api python manage.py see
 ```
 Tests: `make test-engine`, `make test-backend`, `docker compose exec frontend npx ng test --watch=false`,
 `docker compose --profile e2e run --rm e2e` (Phase 3.5 flow) and
-`docker compose --profile e2e run --rm e2e python phase4_test.py` (and `phase5_test.py` … `phase11_test.py`).
+`docker compose --profile e2e run --rm e2e python phase4_test.py` (and `phase5_test.py` … `phase11_test.py`, `security_probe.py`, `perf_smoke.py`).
 
 The engine also works standalone: `pip install -e engine && umbra --help` (PNG/BMP and WAV covers)
 (`algorithms`, `capacity`, `embed`, `extract`, `compare`).

@@ -127,6 +127,12 @@ UMBRA_MAX_EVIDENCE_BYTES = env_int("UMBRA_MAX_EVIDENCE_BYTES", 200 * 1024 * 1024
 # Synchronous (password-bearing) audio requests: 10 minutes of 48 kHz audio.
 UMBRA_MAX_SYNC_AUDIO_BYTES = env_int("UMBRA_MAX_SYNC_AUDIO_BYTES", 128 * 1024 * 1024)
 UMBRA_MAX_SYNC_AUDIO_FRAMES = env_int("UMBRA_MAX_SYNC_AUDIO_FRAMES", 48_000 * 60 * 10)
+# Synchronous video (passwords never go through the task queue, ADR-003): decoded RGB is held in
+# memory several times over, so the cap is on frames × width × height (30M ≈ 10 s of 640×360 at
+# 13 fps, or 4 s at 30 fps).
+UMBRA_MAX_SYNC_VIDEO_BYTES = env_int("UMBRA_MAX_SYNC_VIDEO_BYTES", 64 * 1024 * 1024)
+UMBRA_MAX_SYNC_VIDEO_PIXEL_FRAMES = env_int("UMBRA_MAX_SYNC_VIDEO_PIXEL_FRAMES", 30_000_000)
+UMBRA_MAX_SYNC_VIDEO_FRAMES = env_int("UMBRA_MAX_SYNC_VIDEO_FRAMES", 1_800)
 # Steganalysis runs in a worker; detectors hold int64 copies, so cap the size.
 UMBRA_MAX_ANALYSIS_IMAGE_PIXELS = env_int("UMBRA_MAX_ANALYSIS_IMAGE_PIXELS", 25_000_000)
 UMBRA_MAX_ROBUSTNESS_IMAGE_PIXELS = env_int("UMBRA_MAX_ROBUSTNESS_IMAGE_PIXELS", 1_048_576)

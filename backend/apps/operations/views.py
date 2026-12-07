@@ -28,11 +28,7 @@ from .services import stego as stego_svc
 from .services.stego import CoverUpload
 
 # Not yet implemented: listed so the UI can label them "Planned" (never selectable).
-PLANNED_ALGORITHMS: list[dict] = [
-    {"id": "video.frame.lsb.v1", "name": "Lossless video frame LSB", "media": "video",
-     "domain": "spatial", "status": "planned", "phase": 9,
-     "summary": "Frame-level embedding in lossless (FFV1) video."},
-]
+PLANNED_ALGORITHMS: list[dict] = []
 
 
 class AlgorithmsView(APIView):
@@ -44,7 +40,8 @@ class AlgorithmsView(APIView):
 def _cover(upload, field: str, media: str = "image") -> CoverUpload:  # type: ignore[no-untyped-def]
     from django.conf import settings
 
-    limit = settings.UMBRA_MAX_SYNC_AUDIO_BYTES if media == "audio" else settings.UMBRA_MAX_IMAGE_BYTES
+    limit = {"audio": settings.UMBRA_MAX_SYNC_AUDIO_BYTES,
+             "video": settings.UMBRA_MAX_SYNC_VIDEO_BYTES}.get(media, settings.UMBRA_MAX_IMAGE_BYTES)
     data = read_upload(upload, limit, field)
     return CoverUpload(data=data, filename=getattr(upload, "name", "") or "")
 
@@ -157,6 +154,18 @@ class AudioEmbedView(EmbedView):  # type: ignore[misc]
 
 class AudioExtractView(ExtractView):  # type: ignore[misc]
     media = "audio"
+
+
+class VideoCapacityView(CapacityView):
+    media = "video"
+
+
+class VideoEmbedView(EmbedView):  # type: ignore[misc]
+    media = "video"
+
+
+class VideoExtractView(ExtractView):  # type: ignore[misc]
+    media = "video"
 
 
 class OperationPagination(CursorPagination):

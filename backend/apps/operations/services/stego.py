@@ -1,4 +1,4 @@
-"""Synchronous image and audio steganography services (ADR-003: passwords never leave this process).
+"""Synchronous image, audio and video steganography services (ADR-003: passwords never leave this process).
 
 Each function receives already-validated request data, calls the engine,
 persists secret-free records and returns a JSON-ready dict.
@@ -24,6 +24,7 @@ from umbra.core.types import ContentType, Profile
 from umbra.forensics.filetype import identify
 from umbra.image.io import LoadedImage, load_image, save_png
 from umbra.media import OUTPUT_EXTENSION, save_media
+from umbra.video.io import LoadedVideo, load_video
 
 from ..models import FileUse, Operation, OperationFile, OperationKind, OperationStatus
 
@@ -37,12 +38,16 @@ class CoverUpload:
 _KINDS = {
     "image": (OperationKind.EMBED, OperationKind.EXTRACT),
     "audio": (OperationKind.AUDIO_EMBED, OperationKind.AUDIO_EXTRACT),
+    "video": (OperationKind.VIDEO_EMBED, OperationKind.VIDEO_EXTRACT),
 }
 
 
-def _load(data: bytes, media: str = "image") -> LoadedImage | LoadedAudio:
+def _load(data: bytes, media: str = "image") -> LoadedImage | LoadedAudio | LoadedVideo:
     """Decode by the endpoint's media type; a PNG sent to an audio endpoint is rejected (415)."""
     try:
+        if media == "video":
+            return load_video(data, max_pixel_frames=settings.UMBRA_MAX_SYNC_VIDEO_PIXEL_FRAMES,
+                              max_frames=settings.UMBRA_MAX_SYNC_VIDEO_FRAMES)
         if media == "audio":
             return load_wav(data, max_frames=settings.UMBRA_MAX_SYNC_AUDIO_FRAMES)
         return load_image(data, max_pixels=settings.UMBRA_MAX_SYNC_IMAGE_PIXELS)
@@ -50,7 +55,13 @@ def _load(data: bytes, media: str = "image") -> LoadedImage | LoadedAudio:
         raise engine_problem(exc) from None
 
 
-def _image_props(obj: LoadedImage | LoadedAudio) -> dict[str, Any]:
+def _image_props(obj: LoadedImage | LoadedAudio | LoadedVideo) -> dict[str, Any]:
+    if isinstance(obj, LoadedVideo):
+        return {"media": "video", "width": obj.width, "height": obj.height,
+                "frames": obj.n_frames, "fps": obj.fps, "duration_s": round(obj.duration_s, 3),
+                "channels": obj.channel_names, "format": "MKV/FFV1",
+                "source_codec": obj.source_codec, "source_container": obj.source_container,
+                "audio": obj.audio_codecs}
     if isinstance(obj, LoadedAudio):
         return {"media": "audio", "frames": obj.frames, "channels": obj.channel_names,
                 "sample_rate": obj.sample_rate, "bits_per_sample": obj.bits_per_sample,

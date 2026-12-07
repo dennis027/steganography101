@@ -20,7 +20,8 @@ def test_algorithms_endpoint_lists_all_phase4_algorithms(client_for):
     assert available["image.lsb.random.v1"]["requires_password"] is True
     assert available["image.dct.qim.v1"]["domain"] == "dct"
     planned = [a for a in algos if a["status"] == "planned"]
-    assert planned and all(a["phase"] for a in planned)
+    assert all(a["phase"] for a in planned)  # anything still planned names its phase
+    assert {"video.ffv1.lsb.v1", "video.ffv1.lsb.random.v1"} <= set(available)
 
 
 @pytest.mark.django_db

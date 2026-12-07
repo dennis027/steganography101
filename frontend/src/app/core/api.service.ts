@@ -3,8 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
-  CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User,
-} from './models';
+  CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo } from './models';
 
 const API = '/api/v1';
 
@@ -86,6 +85,26 @@ export class ApiService {
   }
   verifyAudit(): Observable<ChainVerification> {
     return this.http.get<ChainVerification>(`${API}/audit/verify`);
+  }
+
+  // ---- Dashboard & administration (Phase 11) ----
+  dashboard(): Observable<DashboardData> {
+    return this.http.get<DashboardData>(`${API}/dashboard`);
+  }
+  adminUsers(): Observable<{ results: AdminUser[]; roles: { id: Role; label: string }[] }> {
+    return this.http.get<{ results: AdminUser[]; roles: { id: Role; label: string }[] }>(`${API}/admin/users`);
+  }
+  createUser(body: { username: string; full_name: string; email: string; roles: Role[]; password: string }): Observable<AdminUser> {
+    return this.http.post<AdminUser>(`${API}/admin/users`, body);
+  }
+  updateUser(id: string, body: Partial<Pick<AdminUser, 'full_name' | 'email' | 'roles' | 'is_active'>>): Observable<AdminUser> {
+    return this.http.patch<AdminUser>(`${API}/admin/users/${id}`, body);
+  }
+  resetPassword(id: string, password: string): Observable<void> {
+    return this.http.post<void>(`${API}/admin/users/${id}/password`, { password });
+  }
+  systemInfo(): Observable<SystemInfo> {
+    return this.http.get<SystemInfo>(`${API}/admin/system`);
   }
 
   // ---- Cases & evidence (Phase 10) ----

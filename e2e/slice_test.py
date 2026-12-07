@@ -77,7 +77,7 @@ def run_flow(page: Page, cover: Path) -> None:
         # 1. login as operator
         login(page, "operator")
         page.screenshot(path=str(OUT / "01-dashboard.png"), full_page=True)
-        expect(page.get_by_text("Planned").first).to_be_visible()
+        expect(page.get_by_test_id("stat-ops")).to_be_visible()  # real aggregates, not placeholders
 
         # 2. embed encrypted text
         page.get_by_label("Modules").get_by_role("link", name="Image Steganography").click()

@@ -15,7 +15,7 @@ export interface ModuleDef {
 
 export const MODULES: ModuleDef[] = [
   { path: 'dashboard', label: 'Dashboard', group: 'Overview', status: 'available', phase: '3.5', roles: 'any',
-    description: 'Activity overview.' },
+    description: 'Activity, failures, analysis outcomes and case figures, computed from records.' },
   { path: 'stego/embed', label: 'Image Steganography', group: 'Steganography', status: 'available', phase: '1–3',
     roles: ['OPERATOR'], description: 'Hide encrypted text or files in PNG/BMP images: LSB, keyed, adaptive, DCT and DWT methods.' },
   { path: 'stego/extract', label: 'Image Extraction', group: 'Steganography', status: 'available', phase: '1–3',
@@ -43,8 +43,8 @@ export const MODULES: ModuleDef[] = [
     roles: 'any', description: 'Every embed/extract operation with hashes and outcomes.' },
   { path: 'audit', label: 'Audit Log', group: 'Administration', status: 'available', phase: '3.5',
     roles: ['AUDITOR', 'ADMIN'], description: 'Hash-chained, append-only activity log.' },
-  { path: 'settings', label: 'System Settings', group: 'Administration', status: 'planned', phase: '11',
-    roles: ['ADMIN'], description: 'Users, roles and limits.' },
+  { path: 'settings', label: 'System Settings', group: 'Administration', status: 'available', phase: '11',
+    roles: ['ADMIN'], description: 'User accounts and roles, and the resource limits in force.' },
 ];
 
 export function moduleFor(path: string): ModuleDef | undefined {

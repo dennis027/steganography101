@@ -300,3 +300,28 @@ export interface CaseReport {
   status: 'QUEUED' | 'READY' | 'FAILED'; operation_id: string; analyst_conclusion: string; sha256_pdf: string;
   sha256_json: string; audit_head_hash: string; generated_by: string; generated_at: string; evidence_numbers: string[];
 }
+
+// ---- Phase 11: dashboard & administration ----
+export interface KeyCount { key: string; count: number; failed?: number }
+export interface DailyCount { date: string; count: number; failed: number }
+export interface DashboardData {
+  scope: 'own' | 'platform';
+  window_days: number;
+  generated_at: string;
+  operations: { total: number; window: number; failed_window: number; by_kind: KeyCount[]; daily: DailyCount[];
+    errors: KeyCount[]; algorithms: KeyCount[] };
+  analysis: { verdicts: KeyCount[]; ml_labels: KeyCount[] };
+  cases: { open: number; on_hold: number; closed: number; evidence: number; integrity_mismatches: number;
+    current_findings: number; reports: number } | null;
+}
+export interface AdminUser {
+  id: string; username: string; full_name: string; email: string; roles: Role[]; is_active: boolean;
+  last_login: string | null; date_joined: string; locked: boolean;
+}
+export interface SystemInfo {
+  engine_version: string; algorithms: number; ffmpeg: boolean;
+  models: { model_id: string; sha256: string }[];
+  limits: { name: string; value: number; unit: string }[];
+  security: { login_max_failures: number; login_lockout_seconds: number; extracted_retention_hours: number;
+    throttles: Record<string, string>; session_cookie_secure: boolean; debug: boolean };
+}

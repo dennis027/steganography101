@@ -3,8 +3,8 @@
 Status: Phase 0 deliverable · Last updated: 2026-12-07
 
 The authoritative contract will be the generated OpenAPI 3.1 schema
-(drf-spectacular) at `/api/schema/`, with Swagger UI at `/api/docs/` (dev and
-authenticated only in prod). This document fixes the conventions and the
+(drf-spectacular) at `/api/schema/`, for signed-in users only. (Phase 12 removed the hosted
+Swagger UI: it loads scripts from a CDN, which the Content-Security-Policy forbids.) This document fixes the conventions and the
 endpoint inventory.
 
 ---

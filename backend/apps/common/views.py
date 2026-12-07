@@ -38,3 +38,26 @@ def readyz(request: HttpRequest) -> JsonResponse:
     ok = all(v == "ok" for v in checks.values())
     return JsonResponse({"status": "ok" if ok else "degraded", "checks": checks},
                         status=200 if ok else 503)
+
+
+def _problem(request: HttpRequest, status: int, code: str, title: str) -> JsonResponse:
+    from .middleware import request_id_var
+
+    return JsonResponse({
+        "type": f"https://umbra.local/problems/{code.lower().replace('_', '-')}",
+        "title": title, "status": status, "code": code, "detail": title,
+        "instance": request.path, "request_id": request_id_var.get(),
+    }, status=status, content_type="application/problem+json")
+
+
+def api_not_found(request: HttpRequest, *args: object, **kwargs: object) -> JsonResponse:
+    """Unknown /api/ paths answer in the API's own format, also with DEBUG on (no URLconf dump)."""
+    return _problem(request, 404, "NOT_FOUND", "Not found")
+
+
+def handler404(request: HttpRequest, exception: Exception | None = None) -> JsonResponse:
+    return _problem(request, 404, "NOT_FOUND", "Not found")
+
+
+def handler500(request: HttpRequest) -> JsonResponse:
+    return _problem(request, 500, "INTERNAL_ERROR", "Internal server error")

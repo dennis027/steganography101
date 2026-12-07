@@ -46,7 +46,7 @@ class Command(BaseCommand):
         r = sql.Identifier(role)
         db = sql.Identifier(connection.settings_dict["NAME"])
         with transaction.atomic():
-            raw = connection.connection.cursor()  # type: ignore[union-attr]
+            raw = connection.connection.cursor()
             raw.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", [role])
             verb = "ALTER ROLE {} WITH" if raw.fetchone() else "CREATE ROLE {}"
             raw.execute(sql.SQL(verb + " LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"

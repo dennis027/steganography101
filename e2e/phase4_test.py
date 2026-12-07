@@ -36,8 +36,10 @@ def compare_dashboard(page: Page, cover) -> None:  # type: ignore[no-untyped-def
     page.get_by_role("button", name="Compare").click()
     expect(page.get_by_role("heading", name="Where each algorithm changed the image")).to_be_visible(
         timeout=60_000)
-    rows = page.locator("table.data tbody tr")
-    expect(rows).to_have_count(8)
+    rows = page.locator("table.data tbody tr")  # 9 image algorithms (Phase 8 added luma QIM)
+    expect(rows).to_have_count(9)
+    # Low-capacity luma QIM honestly reports that the 360-byte message does not fit this cover.
+    expect(rows.filter(has_text="image.dct.luma.qim.v1")).to_contain_text("DOES NOT FIT", ignore_case=True)
     expect(page.get_by_text("✓ SHA-256 verified")).to_have_count(8)
     expect(page.locator("figure img")).to_have_count(8)
     page.screenshot(path=str(OUT / "p4-02-compare.png"), full_page=True)

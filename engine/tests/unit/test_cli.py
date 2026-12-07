@@ -54,3 +54,21 @@ def test_cli_capacity_and_algorithms(tmp_path, capsys):
     assert rep["fits"] is True and rep["carrier_bytes"] == 600
     assert main(["algorithms"]) == 0
     assert "image.lsb.sequential.v1" in capsys.readouterr().out
+
+
+def test_cli_encrypted_password_from_stdin(tmp_path, capsys, monkeypatch):
+    import io
+
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(encode(natural_like(64, 64)))
+    out = tmp_path / "stego.png"
+    monkeypatch.setattr("sys.stdin", io.StringIO("s3cret pass\n"))
+    assert main(["embed", str(cover), str(out), "--text", "enc", "--password-stdin",
+                 "--profile", "stealth"]) == 0
+    capsys.readouterr()
+    monkeypatch.setattr("sys.stdin", io.StringIO("s3cret pass\n"))
+    assert main(["extract", str(out), "--password-stdin"]) == 0
+    assert json.loads(capsys.readouterr().out)["text"] == "enc"
+    monkeypatch.setattr("sys.stdin", io.StringIO("wrong\n"))
+    assert main(["extract", str(out), "--password-stdin"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "NO_PAYLOAD_OR_WRONG_PASSWORD"

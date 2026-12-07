@@ -11,6 +11,7 @@ Examples::
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import sys
 from pathlib import Path
@@ -19,7 +20,7 @@ from typing import Any
 from . import pipeline
 from .core.errors import UmbraError
 from .core.sanitize import sanitize_filename
-from .core.types import ContentType
+from .core.types import ContentType, Profile
 from .image.algorithms import list_algorithms
 from .image.io import load_image, save_png
 
@@ -47,8 +48,11 @@ def cmd_capacity(args: argparse.Namespace) -> int:
 
 
 def _password(args: argparse.Namespace) -> str | None:
+    """Passwords come from stdin or an interactive prompt, never from argv (visible in ps)."""
     if getattr(args, "password_stdin", False):
         return sys.stdin.readline().rstrip("\n")
+    if getattr(args, "password_prompt", False):
+        return getpass.getpass("Password: ")
     return None
 
 
@@ -82,7 +86,11 @@ def cmd_embed(args: argparse.Namespace) -> int:
 
 
 def _embed_kwargs(args: argparse.Namespace) -> dict[str, Any]:
-    return {}
+    return {
+        "password": _password(args),
+        "profile": Profile(args.profile),
+        "compress": not args.no_compress,
+    }
 
 
 def cmd_extract(args: argparse.Namespace) -> int:
@@ -112,7 +120,16 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
 
 def _extract_kwargs(args: argparse.Namespace) -> dict[str, Any]:
-    return {}
+    return {
+        "password": _password(args),
+        "profile": Profile(args.profile) if args.profile else None,
+    }
+
+
+def _password_args(s: argparse.ArgumentParser) -> None:
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--password-stdin", action="store_true", help="Read password from stdin")
+    g.add_argument("--password-prompt", action="store_true", help="Prompt for password")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -134,12 +151,17 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--text")
     s.add_argument("--file")
     s.add_argument("--algorithm", default=pipeline.DEFAULT_ALGORITHM)
+    _password_args(s)
+    s.add_argument("--profile", choices=["marked", "stealth"], default="marked")
+    s.add_argument("--no-compress", action="store_true")
     s.set_defaults(func=cmd_embed)
 
     s = sub.add_parser("extract", help="Recover a hidden payload")
     s.add_argument("stego")
     s.add_argument("--algorithm", default=None, help="Default: auto-detect (marked profile)")
     s.add_argument("--out-dir", default=".")
+    _password_args(s)
+    s.add_argument("--profile", choices=["marked", "stealth"], default=None)
     s.set_defaults(func=cmd_extract)
     return p
 

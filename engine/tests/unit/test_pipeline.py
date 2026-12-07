@@ -125,10 +125,14 @@ def test_capacity_exact_fit_and_one_over():
     rep = pipeline.capacity_report(cov, SEQ)
     fits = pipeline.Payload.from_text("a" * rep.usable_bytes)
     assert pipeline.capacity_report(cov, SEQ, fits).fits
-    out = pipeline.extract(pipeline.embed(cov, fits, SEQ).stego, SEQ)
+    out = pipeline.extract(pipeline.embed(cov, fits, SEQ, compress=False).stego, SEQ)
     assert len(out.data) == rep.usable_bytes
+    over = pipeline.Payload.from_text("a" * (rep.usable_bytes + 1))
     with pytest.raises(CapacityExceeded):
-        pipeline.embed(cov, pipeline.Payload.from_text("a" * (rep.usable_bytes + 1)), SEQ)
+        pipeline.embed(cov, over, SEQ, compress=False)
+    # compressible data fits beyond the raw limit when compression is on
+    res = pipeline.embed(cov, over, SEQ)
+    assert res.compressed and pipeline.extract(res.stego).data == over.data
 
 
 def test_full_capacity_psnr_matches_theory():

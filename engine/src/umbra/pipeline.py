@@ -16,9 +16,11 @@ import os
 import struct
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any, Protocol
 
 from .codec.compression import decompress, maybe_compress
 from .core import container as c
+from .core.algorithm import PUBLIC_PREFIX_SLOTS, Carrier, CarrierAlgorithm
 from .core.bits import bits_to_bytes, bytes_to_bits
 from .core.errors import (
     AlgorithmMismatch,
@@ -36,16 +38,33 @@ from .core.errors import (
     UnsupportedMedia,
     UnsupportedVersion,
 )
+from .core.registry import get_algorithm, get_algorithm_by_code, list_algorithms
 from .core.sanitize import sanitize_filename
 from .core.types import CapacityReport, ContentType, ExtractedPayload, Profile
 from .crypto import aead
 from .crypto.kdf import DEFAULT_PARAMS, SALT_LEN, derive_master_key
 from .crypto.keys import DerivedKeys, derive_keys
 from .forensics.filetype import DEFAULT_ALLOWED_CATEGORIES, FileType, identify
-from .image.algorithms import ImageAlgorithm, get_algorithm, get_algorithm_by_code, list_algorithms
-from .image.algorithms.base import PUBLIC_PREFIX_SLOTS, Pixels
-from .image.io import LoadedImage
-from .metrics.image import ImageQuality, compare_images
+
+
+class CarrierMedia(Protocol):
+    """What the pipeline needs from a loaded cover: images and audio both provide it."""
+
+    media: str
+    warnings: list[str]
+
+    @property
+    def carrier(self) -> Carrier: ...
+
+    @property
+    def channel_names(self) -> list[str]: ...
+
+    def with_carrier(self, carrier: Carrier) -> Any: ...
+
+    def dimensions(self) -> dict[str, Any]: ...
+
+    def quality(self, stego: Carrier, with_ssim: bool = True) -> Any: ...
+
 
 DEFAULT_ALGORITHM = "image.lsb.sequential.v1"
 
@@ -91,10 +110,10 @@ class Payload:
 
 @dataclass
 class EmbedResult:
-    stego: LoadedImage
+    stego: Any  # LoadedImage | LoadedAudio
     algorithm: str
     capacity: CapacityReport
-    quality: ImageQuality
+    quality: Any  # ImageQuality | AudioQuality
     frame_bytes: int
     payload_sha256: str
     compressed: bool
@@ -138,7 +157,7 @@ def _overheads(payload_meta: int, encrypted: bool, profile: Profile) -> dict[str
 
 
 def capacity_report(
-    image: LoadedImage,
+    image: CarrierMedia,
     algorithm_id: str = DEFAULT_ALGORITHM,
     payload: Payload | None = None,
     *,
@@ -150,8 +169,8 @@ def capacity_report(
 
     ``stored_payload_bytes`` overrides the payload size (e.g. after compression).
     """
-    algo = get_algorithm(algorithm_id)
-    bits = algo.capacity_bits(image.pixels)
+    algo = get_algorithm(algorithm_id, image.media)
+    bits = algo.capacity_bits(image.carrier)
     carrier_bytes = bits // 8
     meta = payload.metadata_overhead() if payload else INNER_BASE_OVERHEAD
     overhead = _overheads(meta, encrypted or profile is Profile.STEALTH, profile)
@@ -165,17 +184,18 @@ def capacity_report(
         )
         frame = payload_bytes + sum(overhead.values())
         util = round(100.0 * payload_bytes / usable, 4) if usable else float("inf")
-        rate = round(frame * 8 / max(1, image.pixels.size), 6)
+        rate = round(frame * 8 / max(1, image.carrier.size), 6)
         fits = frame <= carrier_bytes
     warnings = list(image.warnings)
     if algo.keyed and not encrypted and profile is Profile.MARKED:
         warnings.append("This algorithm requires a password; capacity assumes encryption.")
+    dims = image.dimensions()
     return CapacityReport(
         algorithm=algo.id,
-        width=image.width,
-        height=image.height,
+        width=int(dims["width"]),
+        height=int(dims["height"]),
         channels_used=image.channel_names,
-        bits_per_channel=round(bits / image.pixels.size, 6) if image.pixels.size else 0,
+        bits_per_channel=round(bits / image.carrier.size, 6) if image.carrier.size else 0,
         theoretical_bits=int(bits),
         carrier_bytes=int(carrier_bytes),
         overhead_bytes=overhead,
@@ -185,6 +205,9 @@ def capacity_report(
         embedding_rate_bpc=rate,
         fits=fits,
         warnings=warnings,
+        media=image.media,
+        sample_rate=dims.get("sample_rate"),
+        duration_s=dims.get("duration_s"),
     )
 
 
@@ -195,7 +218,7 @@ def _keys(password: str, salt: bytes, params: c.KdfParams, limits: c.DecoderLimi
 
 def build_frame(
     payload: Payload,
-    algo: ImageAlgorithm,
+    algo: CarrierAlgorithm,
     *,
     password: str | None = None,
     profile: Profile = Profile.MARKED,
@@ -251,7 +274,7 @@ def build_frame(
 
 
 def embed(
-    cover: LoadedImage,
+    cover: CarrierMedia,
     payload: Payload,
     algorithm_id: str = DEFAULT_ALGORITHM,
     *,
@@ -263,7 +286,7 @@ def embed(
     random_bytes: RandomBytes = os.urandom,
 ) -> EmbedResult:
     """Hide ``payload`` in ``cover``. The cover object is never modified."""
-    algo = get_algorithm(algorithm_id)
+    algo = get_algorithm(algorithm_id, cover.media)
     frame, keys, compressed = build_frame(
         payload, algo, password=password, profile=profile, compress=compress,
         kdf_params=kdf_params, random_bytes=random_bytes,
@@ -272,13 +295,13 @@ def embed(
                                              profile).values())
     report = capacity_report(cover, algorithm_id, payload, encrypted=bool(password),
                              profile=profile, stored_payload_bytes=stored_len)
-    cap_bits = algo.capacity_bits(cover.pixels)
+    cap_bits = algo.capacity_bits(cover.carrier)
     if len(frame) * 8 > cap_bits:
         raise CapacityExceeded(needed_bytes=len(frame), capacity_bytes=cap_bits // 8)
-    stego_pixels = algo.embed_bits(cover.pixels, bytes_to_bits(frame),
-                                   keys.perm if (keys and algo.keyed) else None)
-    stego = cover.with_pixels(stego_pixels)
-    quality = compare_images(cover.pixels, stego_pixels, with_ssim=with_ssim)
+    stego_carrier = algo.embed_bits(cover.carrier, bytes_to_bits(frame),
+                                    keys.perm if (keys and algo.keyed) else None)
+    stego = cover.with_carrier(stego_carrier)
+    quality = cover.quality(stego_carrier, with_ssim=with_ssim)
     return EmbedResult(
         stego=stego,
         algorithm=algo.id,
@@ -293,17 +316,17 @@ def embed(
     )
 
 
-def _read_bytes(algo: ImageAlgorithm, pixels: Pixels, n: int, key: bytes | None = None) -> bytes:
+def _read_bytes(algo: CarrierAlgorithm, pixels: Carrier, n: int, key: bytes | None = None) -> bytes:
     return bits_to_bytes(algo.extract_bits(pixels, n * 8, key))
 
 
-def detect_marked_algorithm(image: LoadedImage) -> ImageAlgorithm | None:
+def detect_marked_algorithm(image: CarrierMedia) -> CarrierAlgorithm | None:
     """Find a registered algorithm whose public slots hold a valid marked header."""
-    for algo in list_algorithms():
-        if algo.capacity_bits(image.pixels) < c.FIXED_HEADER_LEN * 8:
+    for algo in list_algorithms(image.media):
+        if algo.capacity_bits(image.carrier) < c.FIXED_HEADER_LEN * 8:
             continue
         try:
-            header, _ = c.parse_fixed_header(_read_bytes(algo, image.pixels, c.FIXED_HEADER_LEN))
+            header, _ = c.parse_fixed_header(_read_bytes(algo, image.carrier, c.FIXED_HEADER_LEN))
         except (NoPayloadFound, HeaderCorrupt, UnsupportedVersion):
             continue
         if header.algo_code == algo.code:
@@ -312,7 +335,7 @@ def detect_marked_algorithm(image: LoadedImage) -> ImageAlgorithm | None:
 
 
 def extract(
-    stego: LoadedImage,
+    stego: CarrierMedia,
     algorithm_id: str | None = None,
     *,
     password: str | None = None,
@@ -336,7 +359,7 @@ def extract(
         raise
 
 
-def _extract_marked(stego: LoadedImage, algorithm_id: str | None, password: str | None,
+def _extract_marked(stego: CarrierMedia, algorithm_id: str | None, password: str | None,
                     limits: c.DecoderLimits) -> ExtractedPayload:
     if algorithm_id is None:
         found = detect_marked_algorithm(stego)
@@ -344,11 +367,11 @@ def _extract_marked(stego: LoadedImage, algorithm_id: str | None, password: str 
             raise NoPayloadFound()
         algo = found
     else:
-        algo = get_algorithm(algorithm_id)
-    cap_bytes = algo.capacity_bits(stego.pixels) // 8
+        algo = get_algorithm(algorithm_id, stego.media)
+    cap_bytes = algo.capacity_bits(stego.carrier) // 8
     if cap_bytes < c.FIXED_HEADER_LEN:
         raise NoPayloadFound()
-    fixed, plen = c.parse_fixed_header(_read_bytes(algo, stego.pixels, c.FIXED_HEADER_LEN))
+    fixed, plen = c.parse_fixed_header(_read_bytes(algo, stego.carrier, c.FIXED_HEADER_LEN))
     if fixed.algo_code != algo.code:
         other = get_algorithm_by_code(fixed.algo_code)
         raise AlgorithmMismatch(embedded_with=other.id if other else fixed.algo_code)
@@ -358,7 +381,7 @@ def _extract_marked(stego: LoadedImage, algorithm_id: str | None, password: str 
         raise HeaderCorrupt("Declared payload length exceeds the limit")
     if bool(fixed.flags & c.Flag.KEYED_POSITIONS) and not fixed.encrypted:
         raise HeaderCorrupt("Keyed positions require encryption")
-    header, body_crc = c.parse_preamble(_read_bytes(algo, stego.pixels, plen), limits)
+    header, body_crc = c.parse_preamble(_read_bytes(algo, stego.carrier, plen), limits)
 
     keys: DerivedKeys | None = None
     if header.encrypted:
@@ -366,7 +389,7 @@ def _extract_marked(stego: LoadedImage, algorithm_id: str | None, password: str 
             raise PasswordRequired()
         assert header.salt is not None and header.kdf is not None and header.nonce is not None
         keys = _keys(password, header.salt, header.kdf, limits)
-    frame = _read_bytes(algo, stego.pixels, plen + header.body_len,
+    frame = _read_bytes(algo, stego.carrier, plen + header.body_len,
                         keys.perm if (keys and algo.keyed) else None)
     body = frame[plen:]
     try:
@@ -384,16 +407,16 @@ def _extract_marked(stego: LoadedImage, algorithm_id: str | None, password: str 
     return _finish(inner, header.encrypted, algo, Profile.MARKED, limits)
 
 
-def _extract_stealth(stego: LoadedImage, algorithm_id: str | None, password: str | None,
+def _extract_stealth(stego: CarrierMedia, algorithm_id: str | None, password: str | None,
                      limits: c.DecoderLimits) -> ExtractedPayload:
     if not password:
         raise PasswordRequired()
     if algorithm_id:
-        algos = [get_algorithm(algorithm_id)]
+        algos = [get_algorithm(algorithm_id, stego.media)]
     else:
         seen: set[str] = set()
         algos = []
-        for a in list_algorithms():
+        for a in list_algorithms(stego.media):
             if a.family not in seen:  # identical extractors: try once
                 seen.add(a.family)
                 algos.append(a)
@@ -406,13 +429,13 @@ def _extract_stealth(stego: LoadedImage, algorithm_id: str | None, password: str
     raise NoPayloadOrWrongPassword()
 
 
-def _try_stealth(stego: LoadedImage, algo: ImageAlgorithm, password: str,
+def _try_stealth(stego: CarrierMedia, algo: CarrierAlgorithm, password: str,
                  limits: c.DecoderLimits, key_cache: dict[bytes, DerivedKeys]
                  ) -> ExtractedPayload:
-    cap_bytes = algo.capacity_bits(stego.pixels) // 8
+    cap_bytes = algo.capacity_bits(stego.carrier) // 8
     if cap_bytes < STEALTH_PREFIX_LEN + aead.TAG_LEN + c.INNER_FIXED_LEN:
         raise NoPayloadOrWrongPassword()
-    prefix = _read_bytes(algo, stego.pixels, STEALTH_PREFIX_LEN)
+    prefix = _read_bytes(algo, stego.carrier, STEALTH_PREFIX_LEN)
     salt, len_masked, nonce = prefix[:16], prefix[16:20], prefix[20:32]
     keys = key_cache.get(salt)
     if keys is None:
@@ -423,7 +446,7 @@ def _try_stealth(stego: LoadedImage, algo: ImageAlgorithm, password: str,
         raise NoPayloadOrWrongPassword()
     if ct_len > limits.max_payload_bytes + 4096:
         raise NoPayloadOrWrongPassword()
-    frame = _read_bytes(algo, stego.pixels, STEALTH_PREFIX_LEN + ct_len,
+    frame = _read_bytes(algo, stego.carrier, STEALTH_PREFIX_LEN + ct_len,
                         keys.perm if algo.keyed else None)
     aad = salt + len_masked + nonce + STEALTH_AAD_LABEL
     inner_bytes = aead.open_(keys.enc, nonce, frame[STEALTH_PREFIX_LEN:], aad)
@@ -431,7 +454,7 @@ def _try_stealth(stego: LoadedImage, algo: ImageAlgorithm, password: str,
     return _finish(inner, True, algo, Profile.STEALTH, limits)
 
 
-def _finish(inner: c.InnerPayload, encrypted: bool, algo: ImageAlgorithm, profile: Profile,
+def _finish(inner: c.InnerPayload, encrypted: bool, algo: CarrierAlgorithm, profile: Profile,
             limits: c.DecoderLimits) -> ExtractedPayload:
     data = decompress(inner.data, inner.compression, inner.original_size,
                       limits.max_payload_bytes)

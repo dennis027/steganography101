@@ -35,7 +35,7 @@ def _print(obj: Any) -> None:
 
 
 def cmd_algorithms(_: argparse.Namespace) -> int:
-    _print([a.info.__dict__ for a in list_algorithms()])
+    _print([a.info.__dict__ for a in list_algorithms()])  # all media
     return 0
 
 

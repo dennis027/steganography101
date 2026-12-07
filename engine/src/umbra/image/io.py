@@ -56,6 +56,24 @@ class LoadedImage:
     def channel_names(self) -> list[str]:
         return ["L"] if self.channels == 1 else ["R", "G", "B"]
 
+    # -- media-neutral carrier interface (see umbra.pipeline) -------------------------------
+    media = "image"
+
+    @property
+    def carrier(self) -> npt.NDArray[np.uint8]:
+        return self.pixels
+
+    def with_carrier(self, pixels: npt.NDArray[Any]) -> LoadedImage:
+        return self.with_pixels(pixels.astype(np.uint8, copy=False))
+
+    def dimensions(self) -> dict[str, Any]:
+        return {"width": self.width, "height": self.height}
+
+    def quality(self, stego: npt.NDArray[Any], with_ssim: bool = True) -> Any:
+        from ..metrics.image import compare_images
+
+        return compare_images(self.pixels, stego, with_ssim=with_ssim)
+
     def with_pixels(self, pixels: npt.NDArray[np.uint8]) -> LoadedImage:
         if pixels.shape != self.pixels.shape:
             raise ValueError("pixel shape mismatch")

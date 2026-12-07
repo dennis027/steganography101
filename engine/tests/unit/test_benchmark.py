@@ -17,7 +17,7 @@ def cover(n=96):
 def test_compare_without_password_skips_keyed():
     runs = compare_algorithms(cover(), pipeline.Payload.from_text("compare me" * 5), with_ssim=False)
     by = {r.algorithm: r for r in runs}
-    assert len(runs) == len(list_algorithms())
+    assert len(runs) == len(list_algorithms("image"))
     for r in runs:
         if r.keyed:
             assert r.status == "requires_password" and r.quality is None

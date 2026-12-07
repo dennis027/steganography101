@@ -18,10 +18,8 @@ from typing import Any
 from . import pipeline
 from .core import container as c
 from .core.errors import UmbraError
+from .core.registry import get_algorithm, list_algorithms
 from .core.types import CapacityReport
-from .image.algorithms import get_algorithm, list_algorithms
-from .image.io import LoadedImage
-from .metrics.image import ImageQuality
 
 
 @dataclass
@@ -32,13 +30,13 @@ class AlgorithmRun:
     keyed: bool
     status: str  # ok | does_not_fit | requires_password | failed
     capacity: CapacityReport
-    quality: ImageQuality | None = None
+    quality: Any = None  # ImageQuality | AudioQuality
     embed_ms: float | None = None
     extract_ms: float | None = None
     roundtrip_verified: bool | None = None
     error_code: str | None = None
     detectability: dict[str, Any] | None = None
-    stego: LoadedImage | None = field(default=None, repr=False)
+    stego: Any = field(default=None, repr=False)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -58,7 +56,7 @@ class AlgorithmRun:
 
 
 def compare_algorithms(
-    cover: LoadedImage,
+    cover: pipeline.CarrierMedia,
     payload: pipeline.Payload,
     algorithm_ids: list[str] | None = None,
     *,
@@ -68,8 +66,8 @@ def compare_algorithms(
     keep_stego: bool = False,
 ) -> list[AlgorithmRun]:
     """Embed ``payload`` with each algorithm and report verified quality and timing."""
-    algos = ([get_algorithm(a) for a in algorithm_ids] if algorithm_ids
-             else list_algorithms())
+    algos = ([get_algorithm(a, cover.media) for a in algorithm_ids] if algorithm_ids
+             else list_algorithms(cover.media))
     runs: list[AlgorithmRun] = []
     for algo in algos:
         encrypted = bool(password)
@@ -86,7 +84,7 @@ def compare_algorithms(
     return runs
 
 
-def _execute(run: AlgorithmRun, cover: LoadedImage, payload: pipeline.Payload,
+def _execute(run: AlgorithmRun, cover: pipeline.CarrierMedia, payload: pipeline.Payload,
              password: str | None, kdf_params: c.KdfParams | None, with_ssim: bool,
              keep_stego: bool) -> None:
     try:

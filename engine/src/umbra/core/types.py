@@ -39,6 +39,9 @@ class CapacityReport:
     embedding_rate_bpc: float | None = None
     fits: bool | None = None
     warnings: list[str] = field(default_factory=list)
+    media: str = "image"
+    sample_rate: int | None = None  # audio only
+    duration_s: float | None = None  # audio only
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

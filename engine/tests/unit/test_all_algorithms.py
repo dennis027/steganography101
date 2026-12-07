@@ -18,8 +18,8 @@ from umbra.image.algorithms import get_algorithm, list_algorithms
 from umbra.image.io import load_image, save_png
 
 FAST = c.KdfParams(m_kib=8192, t=1, p=1)
-ALGOS = [a.id for a in list_algorithms()]
-KEYED = {a.id for a in list_algorithms() if a.keyed}
+ALGOS = [a.id for a in list_algorithms("image")]
+KEYED = {a.id for a in list_algorithms("image") if a.keyed}
 MESSAGE = "Rendezvous at the old lighthouse, 03:00. Bring the second key. " * 3
 
 
@@ -32,7 +32,7 @@ def roundtrip(res):
 
 
 def test_registry_codes_unique_and_stable():
-    assert {a.id: a.code for a in list_algorithms()} == {
+    assert {a.id: a.code for a in list_algorithms("image")} == {
         "image.lsb.sequential.v1": 1, "image.lsb.random.v1": 2, "image.lsb.matching.v1": 3,
         "image.lsb.k2.v1": 4, "image.lsb.k3.v1": 5, "image.lsb.adaptive.v1": 6,
         "image.dct.qim.v1": 7, "image.dwt.haar.qim.v1": 8,

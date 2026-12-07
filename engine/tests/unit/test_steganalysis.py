@@ -147,3 +147,20 @@ def test_tiny_and_degenerate_inputs_do_not_crash():
         assert rep.verdict in {"NO_EVIDENCE", "INCONCLUSIVE", "WEAK"}
     silent = analyze(LoadedAudio(np.zeros((5000, 1), np.int16), 8000, 16))
     assert any("silence" in w for w in silent.warnings)
+
+
+def test_histogram_start_labels_bins():
+    from umbra.analysis.report import analyze
+    from umbra.audio.io import LoadedAudio
+    from umbra.image.io import LoadedImage
+
+    px = np.full((8, 8, 1), 100, dtype=np.uint8)
+    px[0, 0, 0] = 90
+    rep = analyze(LoadedImage(px, None, "PNG", "L")).to_dict()
+    o = rep["overall"]
+    assert o["histogram_start"] == 90 and o["histogram"][10] == 63 and o["histogram"][0] == 1
+    s = np.full((4000, 1), 1000, dtype=np.int16)
+    s[0, 0] = -30000  # far outside the window: not folded into an edge bin
+    a = analyze(LoadedAudio(s, 8000, 16)).to_dict()["overall"]
+    assert sum(a["histogram"]) == 3999
+    assert a["histogram"][1000 - a["histogram_start"]] == 3999

@@ -53,6 +53,7 @@ class ChannelResult:
     lsb_ones: float
     histogram: list[int]
     smooth_fraction: float = 0.0
+    histogram_start: int = 0  # sample value of histogram[0]
 
     @property
     def rates_applicable(self) -> bool:
@@ -64,7 +65,7 @@ class ChannelResult:
                 "rates_applicable": self.rates_applicable,
                 "rs": self.rs.to_dict(), "spa": self.spa.to_dict(),
                 "pair_imbalance": self.pair_imbalance, "lsb_ones": self.lsb_ones,
-                "histogram": self.histogram}
+                "histogram": self.histogram, "histogram_start": self.histogram_start}
 
 
 @dataclass
@@ -92,7 +93,8 @@ class AnalysisReport:
 def _channel(name: str, seq: Any, bins: int) -> ChannelResult:
     return ChannelResult(name, d.chi_square_attack(seq), d.rs_analysis(seq),
                          d.sample_pair_analysis(seq), d.pair_imbalance(seq),
-                         d.lsb_ones_fraction(seq), d.histogram(seq, bins), d.smooth_fraction(seq))
+                         d.lsb_ones_fraction(seq), d.histogram(seq, bins), d.smooth_fraction(seq),
+                         int(seq.min()) if seq.size else 0)
 
 
 def _signature(carrier: Any, media: str) -> dict[str, Any] | None:
@@ -192,8 +194,8 @@ def analyze_audio(audio: LoadedAudio) -> AnalysisReport:
     chans = [_channel(name, seqs[i:i + 1], bins) for i, name in enumerate(audio.channel_names)]
     overall = _channel("all", seqs, bins)
     for ch in [overall, *chans]:  # centre the histogram view on the busiest region
-        ch.histogram = _centred_histogram(seqs if ch is overall else
-                                          seqs[audio.channel_names.index(ch.channel)], bins)
+        ch.histogram_start, ch.histogram = _centred_histogram(
+            seqs if ch is overall else seqs[audio.channel_names.index(ch.channel)], bins)
     props = {"frames": audio.frames, "channels": audio.channel_names,
              "sample_rate": audio.sample_rate, "bits_per_sample": audio.bits_per_sample,
              "duration_s": round(audio.duration_s, 3)}
@@ -204,14 +206,16 @@ def analyze_audio(audio: LoadedAudio) -> AnalysisReport:
     return _finish("audio", s, chans, overall, props, warnings)
 
 
-def _centred_histogram(seq: Any, bins: int) -> list[int]:
+def _centred_histogram(seq: Any, bins: int) -> tuple[int, list[int]]:
+    """``bins`` values around the median; samples outside the window are not counted."""
     flat = seq.reshape(-1).astype(np.int64)
     centre = int(np.median(flat)) if flat.size else 0
     lo = centre - bins // 2
     lo -= lo & 1
-    h = np.bincount(np.clip(flat - lo, 0, bins - 1), minlength=bins)[:bins]
+    rel = flat - lo
+    h = np.bincount(rel[(rel >= 0) & (rel < bins)], minlength=bins)[:bins]
     out: list[int] = h.astype(int).tolist()
-    return out
+    return lo, out
 
 
 def analyze(media_obj: LoadedImage | LoadedAudio) -> AnalysisReport:

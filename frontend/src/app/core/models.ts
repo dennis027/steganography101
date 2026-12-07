@@ -325,3 +325,27 @@ export interface SystemInfo {
   security: { login_max_failures: number; login_lockout_seconds: number; extracted_retention_hours: number;
     throttles: Record<string, string>; session_cookie_secure: boolean; debug: boolean };
 }
+
+// ---- Forensic toolkit & text steganography ----
+export interface ToolFinding { level: 'ok' | 'info' | 'medium' | 'high'; text: string }
+export interface MetadataResult {
+  format: string; width: number; height: number; mode: string;
+  exif: Record<string, unknown>; gps: Record<string, unknown>;
+  location: { latitude: number; longitude: number } | null; text: Record<string, unknown>;
+  icc_profile: boolean; xmp: boolean; findings: ToolFinding[];
+}
+export interface ElaResult { image: string; max_error: number; mean_error: number; scale: number; quality: number;
+  format: string; notes: string[] }
+export interface BitPlaneResult { image: string; channel: string; bit: number; ones_ratio: number; channels: string[];
+  width: number; height: number }
+export interface HiddenFinding { offset: number; length: number; kind: string; label: string;
+  where: 'inside' | 'trailing'; note: string }
+export interface HiddenResult { format: string; size: number; structural_end: number | null; verdict: string;
+  findings: HiddenFinding[] }
+export interface DiffResult { image: string; mask: string; changed_pixels: number; total_pixels: number;
+  changed_ratio: number; max_diff: number; psnr_db: number | null; gain: number; identical: boolean;
+  width: number; height: number }
+export interface TextEmbedResult { operation_id: string; stego_text: string; hidden_chars: number; encrypted: boolean;
+  payload_bytes: number; payload_sha256: string; visible_chars: number }
+export interface TextExtractResult { operation_id: string; message: string | null; is_text: boolean; encrypted: boolean;
+  integrity_verified: boolean; payload_sha256: string; payload_bytes: number }

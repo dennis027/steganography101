@@ -35,3 +35,15 @@ export function problemMessages(p: Problem): string[] {
   if (p.errors) walk('', p.errors);
   return out;
 }
+
+/** Errors from blob-typed requests arrive as a Blob: read and parse the problem body. */
+export async function blobProblem(err: unknown): Promise<Problem> {
+  if (err instanceof HttpErrorResponse && err.error instanceof Blob) {
+    try {
+      const body = JSON.parse(await err.error.text());
+      if (body && typeof body === 'object' && 'code' in body) return body as Problem;
+    } catch { /* not JSON: fall through */ }
+    return toProblem(new HttpErrorResponse({ status: err.status, statusText: err.statusText }));
+  }
+  return toProblem(err);
+}

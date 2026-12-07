@@ -1,9 +1,10 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
-  CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo } from './models';
+  CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
+  TextEmbedResult, TextExtractResult } from './models';
 
 const API = '/api/v1';
 
@@ -77,6 +78,20 @@ export class ApiService {
   }
   downloadUrl(id: string): string {
     return `${API}/files/${id}/download`;
+  }
+
+  // ---- Forensic toolkit & text steganography ----
+  tool<T>(name: 'metadata' | 'ela' | 'bitplane' | 'hidden' | 'diff', form: FormData): Observable<T> {
+    return this.http.post<T>(`${API}/tools/${name}`, form);
+  }
+  toolBlob(name: 'scrub' | 'carve', form: FormData): Observable<HttpResponse<Blob>> {
+    return this.http.post(`${API}/tools/${name}`, form, { responseType: 'blob', observe: 'response' });
+  }
+  textEmbed(body: { cover: string; message: string; password?: string }): Observable<TextEmbedResult> {
+    return this.http.post<TextEmbedResult>(`${API}/stego/text/embed`, body);
+  }
+  textExtract(body: { text: string; password?: string }): Observable<TextExtractResult> {
+    return this.http.post<TextExtractResult>(`${API}/stego/text/extract`, body);
   }
 
   audit(params: Record<string, string> = {}, cursorUrl?: string): Observable<Page<AuditEntry>> {

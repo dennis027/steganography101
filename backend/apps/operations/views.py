@@ -24,14 +24,11 @@ from .serializers import (
     ExtractRequestSerializer,
     OperationSerializer,
 )
-from .services import image_stego
-from .services.image_stego import CoverUpload
+from .services import stego as stego_svc
+from .services.stego import CoverUpload
 
 # Not yet implemented: listed so the UI can label them "Planned" (never selectable).
 PLANNED_ALGORITHMS: list[dict] = [
-    {"id": "audio.wav.lsb.v1", "name": "WAV sample LSB", "media": "audio", "domain": "time",
-     "status": "planned", "phase": 5,
-     "summary": "LSB embedding in 16-bit PCM WAV samples."},
     {"id": "image.ecc.rs.v2", "name": "Reed–Solomon protected embedding", "media": "image",
      "domain": "any", "status": "planned", "phase": 8,
      "summary": "Container v2 with error correction for robustness to mild processing."},
@@ -43,14 +40,15 @@ PLANNED_ALGORITHMS: list[dict] = [
 
 class AlgorithmsView(APIView):
     def get(self, request: Request) -> Response:
-        available = [{**a.info.__dict__, "media": "image"} for a in list_algorithms()]
+        available = [dict(a.info.__dict__) for a in list_algorithms()]
         return Response({"algorithms": available + PLANNED_ALGORITHMS})
 
 
-def _cover(upload, field: str) -> CoverUpload:  # type: ignore[no-untyped-def]
+def _cover(upload, field: str, media: str = "image") -> CoverUpload:  # type: ignore[no-untyped-def]
     from django.conf import settings
 
-    data = read_upload(upload, settings.UMBRA_MAX_IMAGE_BYTES, field)
+    limit = settings.UMBRA_MAX_SYNC_AUDIO_BYTES if media == "audio" else settings.UMBRA_MAX_IMAGE_BYTES
+    data = read_upload(upload, limit, field)
     return CoverUpload(data=data, filename=getattr(upload, "name", "") or "")
 
 
@@ -58,15 +56,17 @@ class CapacityView(APIView):
     permission_classes = [IsOperatorOrInvestigator]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "stego"
+    media = "image"
 
     def post(self, request: Request) -> Response:
-        ser = CapacityRequestSerializer(data=request.data)
+        ser = CapacityRequestSerializer(data=request.data, context={"media": self.media})
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
-        out = image_stego.capacity(request.user, _cover(d["cover"], "cover"), d["algorithm"],
-                                   d.get("payload_bytes"), d["encrypted"], Profile(d["profile"]),
-                                   payload_kind=d["payload_kind"],
-                                   payload_filename=d.get("payload_filename") or "payload.bin")
+        out = stego_svc.capacity(request.user, _cover(d["cover"], "cover", self.media),
+                                 d["algorithm"], d.get("payload_bytes"), d["encrypted"],
+                                 Profile(d["profile"]), payload_kind=d["payload_kind"],
+                                 payload_filename=d.get("payload_filename") or "payload.bin",
+                                 media=self.media)
         return Response(out)
 
 
@@ -75,11 +75,12 @@ class EmbedView(APIView):
     permission_classes = [IsOperator]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "stego"
+    media = "image"
 
     def post(self, request: Request) -> Response:
         from django.conf import settings
 
-        ser = EmbedRequestSerializer(data=request.data)
+        ser = EmbedRequestSerializer(data=request.data, context={"media": self.media})
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         payload_data = None
@@ -88,11 +89,11 @@ class EmbedView(APIView):
             payload_data = read_upload(d["payload_file"], settings.UMBRA_MAX_PAYLOAD_BYTES,
                                        "payload_file")
             payload_name = d["payload_file"].name
-        out = image_stego.embed(
-            request, _cover(d["cover"], "cover"), d["algorithm"],
+        out = stego_svc.embed(
+            request, _cover(d["cover"], "cover", self.media), d["algorithm"],
             text=d.get("text"), payload_data=payload_data, payload_filename=payload_name,
             password=d.get("password") or None, profile=Profile(d["profile"]),
-            compress=d["compress"],
+            compress=d["compress"], media=self.media,
         )
         return Response(out, status=201)
 
@@ -102,15 +103,29 @@ class ExtractView(APIView):
     permission_classes = [IsOperatorOrInvestigator]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "stego"
+    media = "image"
 
     def post(self, request: Request) -> Response:
-        ser = ExtractRequestSerializer(data=request.data)
+        ser = ExtractRequestSerializer(data=request.data, context={"media": self.media})
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         profile = None if d["profile"] == "auto" else Profile(d["profile"])
-        out = image_stego.extract(request, _cover(d["stego"], "stego"), d.get("algorithm"),
-                                  password=d.get("password") or None, profile=profile)
+        out = stego_svc.extract(request, _cover(d["stego"], "stego", self.media),
+                                d.get("algorithm"), password=d.get("password") or None,
+                                profile=profile, media=self.media)
         return Response(out)
+
+
+class AudioCapacityView(CapacityView):
+    media = "audio"
+
+
+class AudioEmbedView(EmbedView):  # type: ignore[misc]
+    media = "audio"
+
+
+class AudioExtractView(ExtractView):  # type: ignore[misc]
+    media = "audio"
 
 
 class OperationPagination(CursorPagination):
@@ -170,7 +185,7 @@ class CompareView(APIView):
             payload_data = read_upload(d["payload_file"],
                                        settings.UMBRA_MAX_COMPARE_PAYLOAD_BYTES, "payload_file")
             payload_name = d["payload_file"].name
-        out = image_stego.compare(
+        out = stego_svc.compare(
             request, _cover(d["cover"], "cover"), d.get("algorithms") or None,
             text=d.get("text"), payload_data=payload_data, payload_filename=payload_name,
             password=d.get("password") or None)

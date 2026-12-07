@@ -20,6 +20,15 @@ def _capacity_body():
     return {"cover": upload(png_bytes())}
 
 
+def _audio_body(field, **extra):
+    def make():
+        from tests.api.test_audio_stego import wav_upload
+
+        return {field: wav_upload(), **extra}
+
+    return make
+
+
 # (method, path, body factory, roles allowed)
 MATRIX = [
     ("get", "/api/v1/auth/me", None, {ADMIN, INV, OP, AUD, NONE}),
@@ -28,6 +37,9 @@ MATRIX = [
     ("post", "/api/v1/stego/image/embed", _embed_body, {OP}),
     ("post", "/api/v1/stego/image/extract", _extract_body, {INV, OP}),
     ("post", "/api/v1/stego/image/compare", _embed_body, {OP}),
+    ("post", "/api/v1/stego/audio/capacity", _audio_body("cover"), {INV, OP}),
+    ("post", "/api/v1/stego/audio/embed", _audio_body("cover", text="x"), {OP}),
+    ("post", "/api/v1/stego/audio/extract", _audio_body("stego"), {INV, OP}),
     ("get", "/api/v1/operations", None, {ADMIN, INV, OP, AUD, NONE}),
     ("get", "/api/v1/audit", None, {ADMIN, AUD}),
     ("get", "/api/v1/audit/verify", None, {ADMIN, AUD}),

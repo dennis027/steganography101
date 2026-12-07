@@ -8,6 +8,9 @@ urlpatterns = [
     path("stego/image/embed", views.EmbedView.as_view()),
     path("stego/image/extract", views.ExtractView.as_view()),
     path("stego/image/compare", views.CompareView.as_view()),
+    path("stego/audio/capacity", views.AudioCapacityView.as_view()),
+    path("stego/audio/embed", views.AudioEmbedView.as_view()),
+    path("stego/audio/extract", views.AudioExtractView.as_view()),
     path("operations", views.OperationListView.as_view()),
     path("operations/<uuid:operation_id>", views.OperationDetailView.as_view()),
 ]

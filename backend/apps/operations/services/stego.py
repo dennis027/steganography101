@@ -1,4 +1,4 @@
-"""Synchronous image steganography services (ADR-003: passwords never leave this process).
+"""Synchronous image and audio steganography services (ADR-003: passwords never leave this process).
 
 Each function receives already-validated request data, calls the engine,
 persists secret-free records and returns a JSON-ready dict.
@@ -15,13 +15,15 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common.errors import ApiProblem, engine_problem
-from apps.media_store import services as media
+from apps.media_store import services as media_svc
 from apps.media_store.models import FileRole, StoredFile
 from umbra import pipeline
+from umbra.audio.io import LoadedAudio, load_wav
 from umbra.core.errors import UmbraError
 from umbra.core.types import ContentType, Profile
 from umbra.forensics.filetype import identify
 from umbra.image.io import LoadedImage, load_image, save_png
+from umbra.media import OUTPUT_EXTENSION, save_media
 
 from ..models import FileUse, Operation, OperationFile, OperationKind, OperationStatus
 
@@ -32,16 +34,30 @@ class CoverUpload:
     filename: str
 
 
-def _load(data: bytes) -> LoadedImage:
+_KINDS = {
+    "image": (OperationKind.EMBED, OperationKind.EXTRACT),
+    "audio": (OperationKind.AUDIO_EMBED, OperationKind.AUDIO_EXTRACT),
+}
+
+
+def _load(data: bytes, media: str = "image") -> LoadedImage | LoadedAudio:
+    """Decode by the endpoint's media type; a PNG sent to an audio endpoint is rejected (415)."""
     try:
+        if media == "audio":
+            return load_wav(data, max_frames=settings.UMBRA_MAX_SYNC_AUDIO_FRAMES)
         return load_image(data, max_pixels=settings.UMBRA_MAX_SYNC_IMAGE_PIXELS)
     except UmbraError as exc:
         raise engine_problem(exc) from None
 
 
-def _image_props(img: LoadedImage) -> dict[str, Any]:
-    return {"width": img.width, "height": img.height, "channels": img.channel_names,
-            "format": img.format, "mode": img.original_mode, "has_alpha": img.alpha is not None}
+def _image_props(obj: LoadedImage | LoadedAudio) -> dict[str, Any]:
+    if isinstance(obj, LoadedAudio):
+        return {"media": "audio", "frames": obj.frames, "channels": obj.channel_names,
+                "sample_rate": obj.sample_rate, "bits_per_sample": obj.bits_per_sample,
+                "duration_s": round(obj.duration_s, 3), "format": "WAV"}
+    return {"media": "image", "width": obj.width, "height": obj.height,
+            "channels": obj.channel_names, "format": obj.format, "mode": obj.original_mode,
+            "has_alpha": obj.alpha is not None}
 
 
 def _start(kind: str, user: Any, algorithm_id: str = "", params: dict[str, Any] | None = None,
@@ -72,8 +88,8 @@ def _succeed(op: Operation, summary: dict[str, Any]) -> None:
 
 def capacity(user: Any, cover: CoverUpload, algorithm_id: str, payload_bytes: int | None,
              encrypted: bool, profile: Profile, *, payload_kind: str = "file",
-             payload_filename: str = "payload.bin") -> dict[str, Any]:
-    img = _load(cover.data)
+             payload_filename: str = "payload.bin", media: str = "image") -> dict[str, Any]:
+    img = _load(cover.data, media)
     payload = None
     if payload_bytes is not None:
         if payload_kind == "text":
@@ -99,9 +115,10 @@ def embed(
     password: str | None,
     profile: Profile,
     compress: bool,
+    media: str = "image",
 ) -> dict[str, Any]:
     user = request.user
-    img = _load(cover.data)
+    img = _load(cover.data, media)
     if text is not None:
         payload = pipeline.Payload.from_text(text)
     else:
@@ -109,7 +126,7 @@ def embed(
         payload = pipeline.Payload.from_file(payload_data, payload_filename)
     params = {"profile": profile.value, "compress": compress,
               "content_type": payload.content_type.name}
-    op = _start(OperationKind.EMBED, user, algorithm_id, params, encrypted=bool(password))
+    op = _start(_KINDS[media][0], user, algorithm_id, params, encrypted=bool(password))
     try:
         detected = pipeline.validate_payload(payload,
                                              max_bytes=settings.UMBRA_MAX_PAYLOAD_BYTES)
@@ -120,13 +137,14 @@ def embed(
     finally:
         password = None  # noqa: F841 - drop the reference as early as possible
 
-    stego_png = save_png(result.stego)
+    stego_bytes = save_media(result.stego)
     with transaction.atomic():
-        cover_file = media.store(cover.data, role=FileRole.ORIGINAL_UPLOAD, user=user,
+        cover_file = media_svc.store(cover.data, role=FileRole.ORIGINAL_UPLOAD, user=user,
                                  client_filename=cover.filename, media_props=_image_props(img))
         stem = (cover.filename.rsplit(".", 1)[0] or "cover")[:100]
-        stego_file = media.store(stego_png, role=FileRole.STEGO_OUTPUT, user=user,
-                                 client_filename=f"{stem}.stego.png", parent=cover_file,
+        stego_file = media_svc.store(stego_bytes, role=FileRole.STEGO_OUTPUT, user=user,
+                                 client_filename=f"{stem}.stego{OUTPUT_EXTENSION[media]}",
+                                 parent=cover_file,
                                  media_props=_image_props(result.stego))
         OperationFile.objects.create(operation=op, stored_file=cover_file, use=FileUse.COVER)
         OperationFile.objects.create(operation=op, stored_file=stego_file, use=FileUse.STEGO)
@@ -146,7 +164,7 @@ def embed(
         }
         _succeed(op, summary)
     audit.record("stego.embed", request=request, object_type="operation", object_id=op.id,
-                 details={"algorithm": algorithm_id, "profile": profile.value,
+                 details={"algorithm": algorithm_id, "profile": profile.value, "media": media,
                           "encrypted": result.encrypted, "compressed": result.compressed,
                           "content_type": payload.content_type.name,
                           "payload_bytes": len(payload.data),
@@ -166,10 +184,11 @@ def extract(
     *,
     password: str | None,
     profile: Profile | None,
+    media: str = "image",
 ) -> dict[str, Any]:
     user = request.user
-    img = _load(stego.data)
-    op = _start(OperationKind.EXTRACT, user, algorithm_id or "",
+    img = _load(stego.data, media)
+    op = _start(_KINDS[media][1], user, algorithm_id or "",
                 {"profile": profile.value if profile else "auto"}, encrypted=bool(password))
     try:
         res = pipeline.extract(img, algorithm_id, password=password, profile=profile,
@@ -180,7 +199,7 @@ def extract(
         password = None  # noqa: F841
 
     with transaction.atomic():
-        stego_file = media.store(stego.data, role=FileRole.ORIGINAL_UPLOAD, user=user,
+        stego_file = media_svc.store(stego.data, role=FileRole.ORIGINAL_UPLOAD, user=user,
                                  client_filename=stego.filename, media_props=_image_props(img))
         OperationFile.objects.create(operation=op, stored_file=stego_file, use=FileUse.STEGO)
         out: dict[str, Any] = {
@@ -200,10 +219,10 @@ def extract(
             out["text"] = res.text
         else:
             ft = identify(res.data)
-            payload_file: StoredFile = media.store(
+            payload_file: StoredFile = media_svc.store(
                 res.data, role=FileRole.EXTRACTED_PAYLOAD, user=user,
                 client_filename=res.filename or "payload.bin", parent=stego_file,
-                detected_mime=ft.mime, retention=media.extracted_payload_retention())
+                detected_mime=ft.mime, retention=media_svc.extracted_payload_retention())
             OperationFile.objects.create(operation=op, stored_file=payload_file,
                                          use=FileUse.EXTRACTED)
             file_info = {"id": str(payload_file.id), "filename": payload_file.client_filename,
@@ -216,7 +235,7 @@ def extract(
             summary["file"] = file_info
         _succeed(op, summary)
     audit.record("stego.extract", request=request, object_type="operation", object_id=op.id,
-                 details={"algorithm": res.algorithm, "profile": res.profile.value,
+                 details={"algorithm": res.algorithm, "profile": res.profile.value, "media": media,
                           "encrypted": res.encrypted, "content_type": res.content_type.name,
                           "payload_sha256": res.sha256, "stego_sha256": stego_file.sha256})
     return out
@@ -290,7 +309,7 @@ def compare(
     results = [r.to_dict() for r in runs]
     previews = {r.algorithm: _diff_preview(img, r.stego) for r in runs if r.stego is not None}
     with transaction.atomic():
-        cover_file = media.store(cover.data, role=FileRole.ORIGINAL_UPLOAD, user=user,
+        cover_file = media_svc.store(cover.data, role=FileRole.ORIGINAL_UPLOAD, user=user,
                                  client_filename=cover.filename, media_props=_image_props(img))
         OperationFile.objects.create(operation=op, stored_file=cover_file, use=FileUse.COVER)
         summary = {"payload_bytes": len(payload.data), "image": _image_props(img),

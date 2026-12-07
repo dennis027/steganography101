@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from umbra.image.algorithms import list_algorithms
+from umbra.core.registry import list_algorithms
+from umbra.media import default_algorithm
 
 from .models import Operation, OperationFile
 
@@ -20,19 +21,37 @@ class AlgorithmField(serializers.ChoiceField):
         super().__init__(choices=_algorithm_choices(), **kwargs)
 
 
-class CapacityRequestSerializer(serializers.Serializer):
+class MediaAlgorithmMixin:
+    """Defaults the algorithm by the endpoint's media and rejects one for another media."""
+
+    def _media_algorithm(self, attrs, field: str = "algorithm", required: bool = True):  # type: ignore[no-untyped-def]
+        media = self.context.get("media", "image")  # type: ignore[attr-defined]
+        algo = attrs.get(field)
+        if algo is None:
+            if required:
+                attrs[field] = default_algorithm(media)
+            return attrs
+        if not any(a.id == algo and a.media == media for a in list_algorithms()):
+            raise serializers.ValidationError({field: f"This algorithm does not apply to {media}."})
+        return attrs
+
+
+class CapacityRequestSerializer(MediaAlgorithmMixin, serializers.Serializer):
     cover = serializers.FileField()
-    algorithm = AlgorithmField(default="image.lsb.sequential.v1")
+    algorithm = AlgorithmField(required=False, allow_null=True, default=None)
     payload_bytes = serializers.IntegerField(required=False, min_value=0)
     payload_kind = serializers.ChoiceField(choices=["text", "file"], default="file")
     payload_filename = serializers.CharField(required=False, allow_blank=True, max_length=255)
     encrypted = serializers.BooleanField(default=False)
     profile = serializers.ChoiceField(choices=["marked", "stealth"], default="marked")
 
+    def validate(self, attrs):  # type: ignore[no-untyped-def]
+        return self._media_algorithm(attrs)
 
-class EmbedRequestSerializer(serializers.Serializer):
+
+class EmbedRequestSerializer(MediaAlgorithmMixin, serializers.Serializer):
     cover = serializers.FileField()
-    algorithm = AlgorithmField(default="image.lsb.sequential.v1")
+    algorithm = AlgorithmField(required=False, allow_null=True, default=None)
     text = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False,
                                  max_length=1_000_000)
     payload_file = serializers.FileField(required=False)
@@ -42,6 +61,7 @@ class EmbedRequestSerializer(serializers.Serializer):
     compress = serializers.BooleanField(default=True)
 
     def validate(self, attrs):  # type: ignore[no-untyped-def]
+        attrs = self._media_algorithm(attrs)
         has_text = "text" in attrs
         has_file = attrs.get("payload_file") is not None
         if has_text == has_file:
@@ -73,12 +93,15 @@ class CompareRequestSerializer(serializers.Serializer):
         return attrs
 
 
-class ExtractRequestSerializer(serializers.Serializer):
+class ExtractRequestSerializer(MediaAlgorithmMixin, serializers.Serializer):
     stego = serializers.FileField()
     algorithm = AlgorithmField(required=False, allow_null=True, default=None)
     password = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False,
                                      max_length=1024, write_only=True)
     profile = serializers.ChoiceField(choices=["auto", "marked", "stealth"], default="auto")
+
+    def validate(self, attrs):  # type: ignore[no-untyped-def]
+        return self._media_algorithm(attrs, required=False)
 
 
 class OperationFileSerializer(serializers.ModelSerializer):

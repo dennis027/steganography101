@@ -7,9 +7,9 @@ import pytest
 from apps.audit.models import AuditLogEntry
 from apps.operations.models import Operation, OperationKind
 from tests.conftest import png_bytes, upload
-from umbra.image.algorithms import list_algorithms
+from umbra.core.registry import list_algorithms
 
-ALL_IDS = [a.id for a in list_algorithms()]
+ALL_IDS = [a.id for a in list_algorithms("image")]
 
 
 @pytest.mark.django_db
@@ -20,7 +20,7 @@ def test_algorithms_endpoint_lists_all_phase4_algorithms(client_for):
     assert available["image.lsb.random.v1"]["requires_password"] is True
     assert available["image.dct.qim.v1"]["domain"] == "dct"
     planned = [a for a in algos if a["status"] == "planned"]
-    assert planned and all(a["media"] != "image" or a["phase"] for a in planned)
+    assert planned and all(a["phase"] for a in planned)
 
 
 @pytest.mark.django_db

@@ -47,6 +47,13 @@ class ImageAlgorithm(ABC):
     summary: ClassVar[str]
     domain: ClassVar[str] = "spatial"
     keyed: ClassVar[bool] = False
+    # Algorithms whose extractors are identical (they differ only in how values are changed)
+    # share a family; without a header they cannot be told apart (stealth profile).
+    extraction_family: ClassVar[str | None] = None
+
+    @property
+    def family(self) -> str:
+        return self.extraction_family or self.id
 
     @property
     def info(self) -> AlgorithmInfo:

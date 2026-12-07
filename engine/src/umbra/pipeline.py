@@ -22,6 +22,7 @@ from .core import container as c
 from .core.bits import bits_to_bytes, bytes_to_bits
 from .core.errors import (
     AlgorithmMismatch,
+    AuthenticationFailed,
     CapacityExceeded,
     HeaderCorrupt,
     IntegrityMismatch,
@@ -29,6 +30,7 @@ from .core.errors import (
     NoPayloadFound,
     NoPayloadOrWrongPassword,
     PasswordRequired,
+    PayloadCorrupt,
     ResourceLimitExceeded,
     UmbraError,
     UnsupportedMedia,
@@ -367,7 +369,14 @@ def _extract_marked(stego: LoadedImage, algorithm_id: str | None, password: str 
     frame = _read_bytes(algo, stego.pixels, plen + header.body_len,
                         keys.perm if (keys and algo.keyed) else None)
     body = frame[plen:]
-    c.check_body(body, body_crc)
+    try:
+        c.check_body(body, body_crc)
+    except PayloadCorrupt:
+        if keys is not None and algo.keyed:
+            # Keyed positions: a wrong password reads the wrong slots, which is
+            # indistinguishable from corruption. Report it as authentication failure.
+            raise AuthenticationFailed() from None
+        raise
     if keys is not None:
         assert header.nonce is not None
         body = aead.open_(keys.enc, header.nonce, body, header.header_bytes())
@@ -379,7 +388,15 @@ def _extract_stealth(stego: LoadedImage, algorithm_id: str | None, password: str
                      limits: c.DecoderLimits) -> ExtractedPayload:
     if not password:
         raise PasswordRequired()
-    algos = [get_algorithm(algorithm_id)] if algorithm_id else list_algorithms()
+    if algorithm_id:
+        algos = [get_algorithm(algorithm_id)]
+    else:
+        seen: set[str] = set()
+        algos = []
+        for a in list_algorithms():
+            if a.family not in seen:  # identical extractors: try once
+                seen.add(a.family)
+                algos.append(a)
     key_cache: dict[bytes, DerivedKeys] = {}
     for algo in algos:
         try:

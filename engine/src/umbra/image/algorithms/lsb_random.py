@@ -74,6 +74,7 @@ class MatchingLSB(RandomLSB):
     id: ClassVar[str] = "image.lsb.matching.v1"
     code: ClassVar[int] = 3
     name: ClassVar[str] = "LSB matching (±1)"
+    extraction_family: ClassVar[str | None] = RandomLSB.id
     summary: ClassVar[str] = (
         "Keyed positions; mismatching values are moved by ±1 at random instead of having their "
         "LSB replaced. Avoids the pairs-of-values artefact that chi-square, RS and SPA detect."

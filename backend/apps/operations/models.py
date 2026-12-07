@@ -26,6 +26,9 @@ class OperationKind(models.TextChoices):
     VIDEO_EMBED = "VIDEO_EMBED"
     VIDEO_EXTRACT = "VIDEO_EXTRACT"
     REPORT_RENDER = "REPORT_RENDER"
+    TEXT_EMBED = "TEXT_EMBED"
+    TEXT_EXTRACT = "TEXT_EXTRACT"
+    BATCH_SCAN = "BATCH_SCAN"
 
 
 class OperationStatus(models.TextChoices):

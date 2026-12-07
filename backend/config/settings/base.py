@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.ml_registry",
     "apps.cases",
     "apps.reports",
+    "apps.tools",
 ]
 
 MIDDLEWARE = [

@@ -47,6 +47,8 @@ MATRIX = [
     ("post", "/api/v1/stego/image/robustness", _capacity_body, {OP}),
     ("get", "/api/v1/stego/robustness/options", None, {ADMIN, INV, OP, AUD, NONE}),
     ("get", "/api/v1/operations", None, {ADMIN, INV, OP, AUD, NONE}),
+    ("get", "/api/v1/cases", None, {ADMIN, INV, AUD}),
+    ("post", "/api/v1/cases", lambda: {"title": "Matrix case"}, {INV}),
     ("get", "/api/v1/audit", None, {ADMIN, AUD}),
     ("get", "/api/v1/audit/verify", None, {ADMIN, AUD}),
 ]

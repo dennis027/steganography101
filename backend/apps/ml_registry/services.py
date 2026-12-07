@@ -29,17 +29,27 @@ from umbra.image.io import load_image
 from umbra.ml import model as ml
 
 
-def submit(request: Any, data: bytes, filename: str, model_id: str) -> Operation:
+def submit(request: Any, data: bytes, filename: str, model_id: str,
+           evidence: Any = None) -> Operation:
     from .tasks import run_classify
 
     _sniff(data, "image")
     user = request.user
     with transaction.atomic():
-        suspect = media_svc.store(data, role=FileRole.ORIGINAL_UPLOAD, user=user,
-                                  client_filename=filename)
+        # Evidence is analysed in place: the registered original, never a copy.
+        suspect = evidence.stored_file if evidence is not None else media_svc.store(
+            data, role=FileRole.ORIGINAL_UPLOAD, user=user, client_filename=filename)
         op = Operation.objects.create(kind=OperationKind.ML_CLASSIFY, user=user,
                                       algorithm_id=model_id, params={"model": model_id})
         OperationFile.objects.create(operation=op, stored_file=suspect, use=FileUse.SUSPECT)
+        if evidence is not None:
+            from apps.cases.models import CustodyAction
+            from apps.cases.services import custody
+
+            op.evidence_item = evidence
+            op.save(update_fields=["evidence_item"])
+            custody(evidence, CustodyAction.ANALYSED, user, operation=op,
+                    notes=f"ML classification ({model_id}) queued")
         op_id = str(op.id)
 
         def dispatch() -> None:

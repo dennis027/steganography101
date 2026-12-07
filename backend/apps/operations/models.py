@@ -51,6 +51,9 @@ class Operation(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                              related_name="operations")
     celery_task_id = models.CharField(max_length=64, blank=True)
+    # Set when the operation analysed a registered evidence item (Phase 10).
+    evidence_item = models.ForeignKey("cases.EvidenceItem", null=True, blank=True,
+                                      on_delete=models.PROTECT, related_name="operations")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+{% load report_tags %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ d.report_number }} · {{ d.case.case_number }}</title>
+<style>
+  @page {
+    size: A4; margin: 22mm 18mm 22mm 18mm;
+    @top-left { content: "{{ d.case.case_number }} · {{ d.report_number }}"; font: 8pt "DejaVu Sans"; color: #555; }
+    @top-right { content: "UMBRA forensic case report"; font: 8pt "DejaVu Sans"; color: #555; }
+    @bottom-left { content: "JSON record SHA-256 {{ json_sha256 }}"; font: 6.5pt "DejaVu Sans Mono"; color: #555; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "DejaVu Sans"; color: #555; }
+  }
+  @page :first { @top-left { content: none; } @top-right { content: none; } }
+  body { font: 9.5pt/1.45 "DejaVu Sans", sans-serif; color: #111; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; font-weight: 600; }
+  h2 { font-size: 12.5pt; margin: 8mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 1.2pt solid #111;
+       font-weight: 600; break-after: avoid; }
+  h3 { font-size: 10pt; margin: 5mm 0 2mm; break-after: avoid; }
+  .mono, code { font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; word-break: break-all; }
+  .muted { color: #555; }
+  .small { font-size: 8pt; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; }
+  th, td { text-align: left; vertical-align: top; padding: 1.6mm 2mm; border-bottom: 0.5pt solid #bbb; }
+  th { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .04em; color: #333;
+       border-bottom: 1pt solid #111; }
+  tr { break-inside: avoid; }
+  dl.kv { display: grid; grid-template-columns: 42mm 1fr; gap: 1.2mm 4mm; margin: 0 0 4mm; }
+  dl.kv dt { color: #444; } dl.kv dd { margin: 0; }
+  .cover { border: 1.2pt solid #111; padding: 8mm; margin-top: 30mm; }
+  .tag { display: inline-block; border: 0.8pt solid #111; border-radius: 2mm; padding: 0 1.8mm;
+         font-size: 7pt; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+  .ok { color: #11632b; border-color: #11632b; }
+  .bad { color: #a10f0f; border-color: #a10f0f; font-weight: 700; }
+  .alert { border: 1.2pt solid #a10f0f; color: #a10f0f; padding: 3mm; margin: 3mm 0; }
+  .finding { border-left: 2.5pt solid #111; padding: 1mm 0 1mm 3mm; margin: 0 0 3mm; break-inside: avoid; }
+  .finding.superseded { border-left-color: #999; color: #555; }
+  .conclusion { white-space: pre-wrap; border: 0.8pt solid #888; padding: 3mm; }
+  .section { break-before: page; }
+  ol li, ul li { margin-bottom: 1.2mm; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="muted small">UMBRA · Steganography and steganalysis platform</div>
+  <h1>Forensic case report</h1>
+  <div style="font-size: 13pt; margin-bottom: 6mm;">{{ d.case.title }}</div>
+  <dl class="kv">
+    <dt>Report number</dt><dd><strong>{{ d.report_number }}</strong></dd>
+    <dt>Case number</dt><dd><strong>{{ d.case.case_number }}</strong> · status {{ d.case.status }}</dd>
+    <dt>Generated</dt><dd>{{ d.generated_at|ts }} by {{ d.generated_by.display_name }} ({{ d.generated_by.username }})</dd>
+    <dt>Evidence items</dt><dd>{{ d.evidence|length }}</dd>
+    <dt>Analyses</dt><dd>{{ d.analyses|length }}</dd>
+    <dt>Current findings</dt><dd>{{ d.findings.current|length }}</dd>
+    <dt>Template</dt><dd>{{ d.format }} v{{ d.format_version }}, template {{ d.template_version }}</dd>
+  </dl>
+  <h3>Integrity anchors</h3>
+  <dl class="kv">
+    <dt>JSON record SHA-256</dt><dd class="mono">{{ json_sha256 }}</dd>
+    <dt>Audit chain head</dt><dd class="mono">{{ d.audit.head_hash }}</dd>
+    <dt>Audit chain</dt><dd>{% if d.audit.chain_valid %}<span class="tag ok">verified</span>{% else %}<span class="tag bad">broken</span>{% endif %} over {{ d.audit.entries }} entries at generation time</dd>
+  </dl>
+  {% for e in d.evidence %}{% if e.integrity != "VERIFIED" %}
+  <div class="alert">Evidence {{ e.evidence_number }} no longer matches its registered SHA-256. Results for this item must not be relied on.</div>
+  {% endif %}{% endfor %}
+</div>
+
+<div class="section">
+<h2>1. Case</h2>
+<dl class="kv">
+  <dt>Title</dt><dd>{{ d.case.title }}</dd>
+  <dt>Opened</dt><dd>{{ d.case.created_at|ts }} by {{ d.case.created_by }}</dd>
+  {% if d.case.closed_at %}<dt>Closed</dt><dd>{{ d.case.closed_at|ts }}</dd>{% endif %}
+  <dt>Description</dt><dd style="white-space: pre-wrap">{{ d.case.description|default:"—" }}</dd>
+</dl>
+<h3>Case members</h3>
+<table>
+  <thead><tr><th>Name</th><th>Username</th><th>Role in case</th></tr></thead>
+  <tbody>{% for m in d.members %}<tr><td>{{ m.display_name }}</td><td>{{ m.username }}</td><td>{{ m.role_in_case }}</td></tr>{% endfor %}</tbody>
+</table>
+
+<h2>2. Evidence register</h2>
+<p class="muted small">Each item's SHA-256 was recorded at registration and recomputed from the stored original when this report was generated.</p>
+<table>
+  <thead><tr><th>Item</th><th>File</th><th>Registered SHA-256</th><th>Integrity</th></tr></thead>
+  <tbody>
+  {% for e in d.evidence %}
+  <tr>
+    <td><strong>{{ e.evidence_number }}</strong></td>
+    <td>{{ e.filename|default:"(unnamed)" }}<br><span class="muted small">{{ e.detected_mime }} · {{ e.size_bytes }} bytes</span></td>
+    <td class="mono">{{ e.registered_sha256 }}</td>
+    <td>{% if e.integrity == "VERIFIED" %}<span class="tag ok">verified</span>{% else %}<span class="tag bad">mismatch</span><br><span class="mono">now {{ e.sha256_at_report|default:"(missing)" }}</span>{% endif %}</td>
+  </tr>
+  {% empty %}<tr><td colspan="4" class="muted">No evidence included.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% for e in d.evidence %}
+<h3>{{ e.evidence_number }}: provenance and chain of custody</h3>
+<dl class="kv">
+  <dt>Source</dt><dd style="white-space: pre-wrap">{{ e.source_description }}</dd>
+  <dt>Acquired</dt><dd>{{ e.acquired_at|ts|default:"not stated" }}</dd>
+  <dt>Registered</dt><dd>{{ e.registered_at|ts }} by {{ e.registered_by }}</dd>
+  <dt>MD5 (legacy tools)</dt><dd class="mono">{{ e.md5 }}</dd>
+</dl>
+<table>
+  <thead><tr><th>Time</th><th>Action</th><th>By</th><th>SHA-256 at event</th><th>Notes</th></tr></thead>
+  <tbody>{% for c in e.custody %}
+  <tr><td class="small">{{ c.at|ts }}</td><td>{{ c.action }}</td><td>{{ c.actor }}</td>
+      <td class="mono">{{ c.sha256|slice:":16" }}…{% if c.sha256 != e.registered_sha256 %} <span class="tag bad">differs</span>{% endif %}</td>
+      <td class="small">{{ c.notes }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endfor %}
+</div>
+
+<div class="section">
+<h2>3. Analyses performed</h2>
+{% if d.analyses %}
+<table>
+  <thead><tr><th>Evidence</th><th>Method</th><th>Result</th><th>By · finished</th></tr></thead>
+  <tbody>
+  {% for a in d.analyses %}
+  <tr>
+    <td>{{ a.evidence_number }}</td>
+    <td>{% if a.statistical %}Statistical (chi-square, RS, SPA){% elif a.ml %}ML classifier<br><span class="muted small">{{ a.ml.model_id }}</span>{% else %}{{ a.kind }}{% endif %}</td>
+    <td>
+      {% if a.status != "SUCCEEDED" %}<span class="tag bad">{{ a.status }}</span> {{ a.error_code|default:"" }}
+      {% elif a.statistical %}
+        <strong>{{ a.statistical.verdict }}</strong>{% if a.statistical.estimated_rate is not None %} · estimated rate {{ a.statistical.estimated_rate|floatformat:3 }}{% endif %}
+        {% if a.statistical.signature %}<br>Umbra marked header found{% endif %}
+        <br><span class="small muted">RS {% if a.statistical.rs_rate is None %}n/a{% else %}{{ a.statistical.rs_rate|floatformat:3 }}{% endif %} · SPA {% if a.statistical.spa_rate is None %}n/a{% else %}{{ a.statistical.spa_rate|floatformat:3 }}{% endif %} · χ² p {{ a.statistical.chi_square_p|floatformat:4 }}</span>
+        {% for r in a.statistical.reasons %}<br><span class="small">• {{ r }}</span>{% endfor %}
+      {% elif a.ml %}
+        Probability {{ a.ml.probability|floatformat:3 }} · threshold {{ a.ml.threshold|floatformat:3 }} · <strong>{{ a.ml.label }}</strong>
+        <br><span class="mono">model sha256 {{ a.ml.model_sha256 }}</span>
+      {% endif %}
+    </td>
+    <td class="small">{{ a.performed_by }}<br>{{ a.finished_at|ts|default:"—" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No analyses were run on the included evidence.</p>{% endif %}
+
+<h2>4. Findings</h2>
+{% for f in d.findings.current %}
+<div class="finding">
+  <span class="tag">{{ f.kind }}</span> {% if f.evidence_number %}<span class="small">re {{ f.evidence_number }}</span>{% endif %}
+  <div style="white-space: pre-wrap; margin-top: 1mm">{{ f.text }}</div>
+  <div class="muted small">{{ f.author }} · {{ f.created_at|ts }}{% if f.operation_id %} · cites operation <span class="mono">{{ f.operation_id }}</span>{% endif %}</div>
+</div>
+{% empty %}<p class="muted">No findings recorded.</p>
+{% endfor %}
+{% if d.findings.superseded %}
+<h3>Corrected findings (superseded, kept for the record)</h3>
+{% for f in d.findings.superseded %}
+<div class="finding superseded">
+  <span class="tag">{{ f.kind }}</span>
+  <div style="white-space: pre-wrap; margin-top: 1mm">{{ f.text }}</div>
+  <div class="small">{{ f.author }} · {{ f.created_at|ts }} · superseded by <span class="mono">{{ f.superseded_by }}</span></div>
+</div>
+{% endfor %}
+{% endif %}
+
+<h2>5. Analyst conclusion</h2>
+{% if d.analyst_conclusion %}<div class="conclusion">{{ d.analyst_conclusion }}</div>
+{% else %}<p class="muted">No conclusion was entered for this report.</p>{% endif %}
+
+<h2>6. Interpretation and limitations</h2>
+<ul>{% for t in d.interpretation %}<li>{{ t }}</li>{% endfor %}</ul>
+
+<h2>7. How to verify this report</h2>
+<ol>
+  <li>Compute the SHA-256 of the JSON record delivered with this report (for example <code>sha256sum {{ d.report_number|lower }}.json</code>). It must equal the value printed in the footer of every page.</li>
+  <li>Compute the SHA-256 of each evidence file and compare it with the registered value in section 2.</li>
+  <li>Compare the audit chain head printed on the cover with the platform's current audit verification. A later, valid chain must still contain this head.</li>
+</ol>
+</div>
+</body>
+</html>

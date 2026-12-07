@@ -12,6 +12,8 @@ api_v1 = [
     path("", include("apps.analysis.urls")),
     path("", include("apps.ml_registry.urls")),
     path("", include("apps.audit.urls")),
+    path("", include("apps.cases.urls")),
+    path("", include("apps.reports.urls")),
 ]
 
 urlpatterns = [

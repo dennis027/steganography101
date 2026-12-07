@@ -2,17 +2,22 @@
 
 Blobs live at ``<root>/sha256/ab/cd/<hash>``. Paths derive only from hashes, so
 user-supplied names can never influence the filesystem (threat #15). Blobs are
-written atomically and made read-only.
+written atomically and made read-only. If an existing blob no longer matches its
+hash (disk corruption, tampering), storing the authentic bytes again replaces it;
+the mismatch stays recorded wherever it was observed (custody, audit).
 """
 
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import tempfile
 from pathlib import Path
 
 from django.conf import settings
+
+log = logging.getLogger(__name__)
 
 
 class IntegrityError(Exception):
@@ -35,7 +40,11 @@ def put_bytes(data: bytes) -> str:
     digest = hashlib.sha256(data).hexdigest()
     path = blob_path(digest)
     if path.exists():
-        return digest
+        if hashlib.sha256(path.read_bytes()).hexdigest() == digest:
+            return digest
+        # The existing blob was corrupted or tampered with. The new bytes are provably the
+        # right content (same digest), so replace it rather than silently referencing bad data.
+        log.warning("corrupt blob replaced", extra={"sha256": digest})
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".incoming-")
     try:

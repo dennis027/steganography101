@@ -44,6 +44,8 @@ INSTALLED_APPS = [
     "apps.operations",
     "apps.analysis",
     "apps.ml_registry",
+    "apps.cases",
+    "apps.reports",
 ]
 
 MIDDLEWARE = [
@@ -121,6 +123,7 @@ UMBRA_MAX_PAYLOAD_BYTES = env_int("UMBRA_MAX_PAYLOAD_BYTES", 16 * 1024 * 1024)
 UMBRA_MAX_COMPARE_IMAGE_PIXELS = env_int("UMBRA_MAX_COMPARE_IMAGE_PIXELS", 4_000_000)
 UMBRA_MAX_COMPARE_PAYLOAD_BYTES = env_int("UMBRA_MAX_COMPARE_PAYLOAD_BYTES", 256 * 1024)
 UMBRA_MAX_AUDIO_BYTES = env_int("UMBRA_MAX_AUDIO_BYTES", 200 * 1024 * 1024)
+UMBRA_MAX_EVIDENCE_BYTES = env_int("UMBRA_MAX_EVIDENCE_BYTES", 200 * 1024 * 1024)
 # Synchronous (password-bearing) audio requests: 10 minutes of 48 kHz audio.
 UMBRA_MAX_SYNC_AUDIO_BYTES = env_int("UMBRA_MAX_SYNC_AUDIO_BYTES", 128 * 1024 * 1024)
 UMBRA_MAX_SYNC_AUDIO_FRAMES = env_int("UMBRA_MAX_SYNC_AUDIO_FRAMES", 48_000 * 60 * 10)
@@ -210,5 +213,6 @@ LOGGING = {
         }
     },
     "root": {"handlers": ["console"], "level": os.environ.get("UMBRA_LOG_LEVEL", "INFO")},
-    "loggers": {"django.request": {"level": "WARNING"}, "django.server": {"level": "WARNING"}},
+    "loggers": {"django.request": {"level": "WARNING"}, "django.server": {"level": "WARNING"},
+                "fontTools": {"level": "WARNING"}, "weasyprint": {"level": "WARNING"}},
 }

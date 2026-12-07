@@ -44,19 +44,29 @@ def _sniff(data: bytes, media: str) -> None:
                          f"The file is not a supported {media} format", http_status=415)
 
 
-def submit(request: Any, data: bytes, filename: str, media: str) -> Operation:
+def submit(request: Any, data: bytes, filename: str, media: str,
+           evidence: Any = None) -> Operation:
     """Store the suspect file, create a queued operation and dispatch the task after commit."""
     from .tasks import run_analysis
 
     _sniff(data, media)
     user = request.user
     with transaction.atomic():
-        suspect = media_svc.store(data, role=FileRole.ORIGINAL_UPLOAD, user=user,
-                                  client_filename=filename)
+        # Evidence is analysed in place: the registered original, never a copy.
+        suspect = evidence.stored_file if evidence is not None else media_svc.store(
+            data, role=FileRole.ORIGINAL_UPLOAD, user=user, client_filename=filename)
         op = Operation.objects.create(kind=KINDS[media], user=user,
                                       params={"media": media,
                                               "detectors": ["chi_square", "rs", "spa"]})
         OperationFile.objects.create(operation=op, stored_file=suspect, use=FileUse.SUSPECT)
+        if evidence is not None:
+            from apps.cases.models import CustodyAction
+            from apps.cases.services import custody
+
+            op.evidence_item = evidence
+            op.save(update_fields=["evidence_item"])
+            custody(evidence, CustodyAction.ANALYSED, user, operation=op,
+                    notes=f"Statistical {media} steganalysis queued")
         op_id = str(op.id)
 
         def dispatch() -> None:

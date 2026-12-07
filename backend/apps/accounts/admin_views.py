@@ -25,15 +25,18 @@ from apps.audit import services as audit
 from apps.common.errors import ApiProblem
 from apps.common.permissions import IsAdmin
 
-from .models import Role, User, UserRole
+from .models import Role, TwoFactor, User, UserRole, UserSession
+from .sessions import revoke
 from .system import SYSTEM_USERNAME
+from .tokens import SessionOnly
 
 
 def admin_payload(u: User) -> dict[str, Any]:
     return {"id": str(u.id), "username": u.username, "full_name": u.full_name, "email": u.email,
             "roles": sorted(u.role_set()), "is_active": u.is_active,
             "last_login": u.last_login, "date_joined": u.date_joined,
-            "locked": bool(u.locked_until)}
+            "locked": bool(u.locked_until),
+            "two_factor": TwoFactor.objects.filter(user=u, confirmed_at__isnull=False).exists()}
 
 
 class UserCreateSerializer(serializers.Serializer):
@@ -71,7 +74,7 @@ def _active_admins() -> int:
 
 @method_decorator(sensitive_post_parameters("password"), name="dispatch")
 class UsersView(APIView):
-    permission_classes = [IsAdmin]
+    permission_classes = [IsAdmin, SessionOnly]
 
     def get(self, request: Request) -> Response:
         users = User.objects.exclude(username=SYSTEM_USERNAME).prefetch_related("roles").order_by("username")
@@ -99,7 +102,7 @@ class UsersView(APIView):
 
 
 class UserDetailView(APIView):
-    permission_classes = [IsAdmin]
+    permission_classes = [IsAdmin, SessionOnly]
 
     def patch(self, request: Request, user_id: str) -> Response:
         user = get_object_or_404(User.objects.exclude(username=SYSTEM_USERNAME), pk=user_id)
@@ -144,7 +147,7 @@ class UserDetailView(APIView):
 class UserPasswordView(APIView):
     """Set a new password (the user should change it at next sign-in); unlocks the account."""
 
-    permission_classes = [IsAdmin]
+    permission_classes = [IsAdmin, SessionOnly]
 
     def post(self, request: Request, user_id: str) -> Response:
         user = get_object_or_404(User.objects.exclude(username=SYSTEM_USERNAME), pk=user_id)
@@ -154,9 +157,23 @@ class UserPasswordView(APIView):
         user.set_password(ser.validated_data["password"])
         user.failed_login_count, user.locked_until = 0, None
         user.save(update_fields=["password", "failed_login_count", "locked_until"])
+        revoke(UserSession.objects.filter(user=user))  # a reset ends every existing session
         audit.record("admin.user.password_reset", request=request, object_type="user",
                      object_id=user.id, details={"username": user.username})
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class UserResetTwoFactorView(APIView):
+    """Remove a user's second factor (lost device). They can enrol again after signing in."""
+
+    permission_classes = [IsAdmin, SessionOnly]
+
+    def post(self, request: Request, user_id: str) -> Response:
+        user = get_object_or_404(User.objects.exclude(username=SYSTEM_USERNAME), pk=user_id)
+        removed = TwoFactor.objects.filter(user=user).delete()[0]
+        audit.record("admin.user.reset_2fa", request=request, object_type="user", object_id=user.id,
+                     details={"username": user.username, "count": removed})
+        return Response(admin_payload(user))
 
 
 class SystemView(APIView):
@@ -164,7 +181,7 @@ class SystemView(APIView):
     the page shows what is in force so an administrator can check it, without a write path that
     would let a session raise resource limits."""
 
-    permission_classes = [IsAdmin]
+    permission_classes = [IsAdmin, SessionOnly]
 
     def get(self, request: Request) -> Response:
         from django.conf import settings

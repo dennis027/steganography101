@@ -11,6 +11,7 @@ import { CompareSlider } from '../../shared/compare-slider';
 import { Dropzone } from '../../shared/dropzone';
 import { ProblemAlert } from '../../shared/problem-alert';
 import { bytes } from '../../shared/format';
+import { groupAlgorithms } from './algorithm-groups';
 
 type Mode = 'text' | 'file';
 
@@ -67,8 +68,12 @@ function strength(pw: string): { label: string; cls: string } {
           <div class="grid-2">
             <label class="field">Algorithm
               <select [ngModel]="algorithm()" (ngModelChange)="algorithm.set($event)" name="algorithm">
-                @for (a of algorithms(); track a.id) {
-                  <option [value]="a.id" [disabled]="a.status !== 'available'">{{ a.name }}{{ a.status !== 'available' ? ' (planned)' : '' }}</option>
+                @for (g of algorithmGroups(); track g.label) {
+                  <optgroup [label]="g.label">
+                    @for (a of g.items; track a.id) {
+                      <option [value]="a.id" [disabled]="a.status !== 'available'">{{ a.name }}{{ a.status !== 'available' ? ' (planned)' : a.requires_password ? ' · password' : '' }}</option>
+                    }
+                  </optgroup>
                 }
               </select></label>
             <label class="field">Profile
@@ -77,9 +82,16 @@ function strength(pw: string): { label: string; cls: string } {
                 <option value="stealth">Stealth (no visible structure, password required)</option>
               </select></label>
           </div>
-          @if (selectedAlgo(); as a) { <p class="muted small">{{ a.summary }}</p> }
+          @if (selectedAlgo(); as a) {
+            <p class="muted small">{{ a.summary }}
+              <a routerLink="/stego/compare">Compare algorithms →</a></p>
+            @if (a.requires_password) {
+              <p class="small row"><span class="badge info">Keyed</span>
+                <span class="muted">Embedding positions are derived from the password, so encryption is required.</span></p>
+            }
+          }
           <label class="check"><input type="checkbox" [ngModel]="encrypt()" (ngModelChange)="encrypt.set($event)"
-                 name="encrypt" [disabled]="profile() === 'stealth'" /> Encrypt with AES-256-GCM (Argon2id key derivation)</label>
+                 name="encrypt" [disabled]="encryptLocked()" /> Encrypt with AES-256-GCM (Argon2id key derivation)</label>
           @if (encrypt() || profile() === 'stealth') {
             <div class="grid-2 top">
               <label class="field">Password
@@ -144,7 +156,7 @@ function strength(pw: string): { label: string; cls: string } {
           @if (coverUrl() && stegoUrl()) {
             <div class="panel"><h3>Visual comparison</h3>
               <app-compare-slider [before]="coverUrl()!" [after]="stegoUrl()!" />
-              <p class="muted small">LSB changes alter each value by at most one level and are not visible. Zoom to inspect pixels.</p>
+              <p class="muted small">Each channel value changed by at most ±{{ r.quality.max_abs_change }} grey level(s). Zoom to inspect pixels.</p>
             </div>
           }
         }
@@ -184,6 +196,9 @@ export class Embed implements OnDestroy {
   protected readonly stegoUrl = signal<string | null>(null);
 
   protected readonly selectedAlgo = computed(() => this.algorithms().find((a) => a.id === this.algorithm()));
+  protected readonly algorithmGroups = computed(() => groupAlgorithms(this.algorithms()));
+  protected readonly encryptLocked = computed(() =>
+    this.profile() === 'stealth' || !!this.selectedAlgo()?.requires_password);
   protected readonly payloadSize = computed(() =>
     this.mode() === 'text' ? new TextEncoder().encode(this.text()).length : (this.payloadFile()?.size ?? 0));
   protected readonly needsPassword = computed(() => this.encrypt() || this.profile() === 'stealth');
@@ -234,7 +249,7 @@ export class Embed implements OnDestroy {
       this.cover(); this.algorithm(); this.payloadSize(); this.needsPassword(); this.profile(); this.mode(); this.payloadFile();
       this.capacityTrigger.next();
     });
-    effect(() => { if (this.profile() === 'stealth') this.encrypt.set(true); });
+    effect(() => { if (this.encryptLocked()) this.encrypt.set(true); });
   }
 
   protected setCover(f: File | null): void {

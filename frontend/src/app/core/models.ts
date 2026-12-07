@@ -83,6 +83,31 @@ export interface EmbedResponse {
   cover_file: FileRef;
 }
 
+export type RunStatus = 'ok' | 'does_not_fit' | 'requires_password' | 'failed';
+
+export interface AlgorithmRun {
+  algorithm: string;
+  name: string;
+  domain: string;
+  keyed: boolean;
+  status: RunStatus;
+  capacity: CapacityReport;
+  quality: ImageQuality | null;
+  embed_ms: number | null;
+  extract_ms: number | null;
+  roundtrip_verified: boolean | null;
+  error_code: string | null;
+  detectability: Record<string, unknown> | null;
+}
+
+export interface CompareResponse {
+  operation_id: string;
+  payload_bytes: number;
+  image: { width: number; height: number; channels: string[] };
+  runs: AlgorithmRun[];
+  previews: Record<string, string>;
+}
+
 export interface ExtractResponse {
   operation_id: string;
   algorithm: string;

@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AlgorithmInfo, AuditEntry, ChainVerification, EmbedResponse, ExtractResponse, Operation, Page, User,
+  AlgorithmInfo, AuditEntry, ChainVerification, CompareResponse, EmbedResponse, ExtractResponse, Operation, Page, User,
 } from './models';
 
 const API = '/api/v1';
@@ -31,6 +31,10 @@ export class ApiService {
   capacity(form: FormData): Observable<any> {
     return this.http.post(`${API}/stego/image/capacity`, form);
   }
+  compare(form: FormData): Observable<CompareResponse> {
+    return this.http.post<CompareResponse>(`${API}/stego/image/compare`, form);
+  }
+
   embed(form: FormData): Observable<EmbedResponse> {
     return this.http.post<EmbedResponse>(`${API}/stego/image/embed`, form);
   }

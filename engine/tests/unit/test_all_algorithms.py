@@ -23,8 +23,13 @@ KEYED = {a.id for a in list_algorithms("image") if a.keyed}
 MESSAGE = "Rendezvous at the old lighthouse, 03:00. Bring the second key. " * 3
 
 
-def cover():
-    return load_image(encode(natural_like(96, 96, 3, seed=11)))
+# Robust luma QIM carries 3 bits per 64 pixels: it needs a larger cover for the same message.
+LOW_CAPACITY = {"image.dct.luma.qim.v1"}
+
+
+def cover(algo_id=None):
+    n = 256 if algo_id in LOW_CAPACITY else 96
+    return load_image(encode(natural_like(n, n, 3, seed=11)))
 
 
 def roundtrip(res):
@@ -35,20 +40,20 @@ def test_registry_codes_unique_and_stable():
     assert {a.id: a.code for a in list_algorithms("image")} == {
         "image.lsb.sequential.v1": 1, "image.lsb.random.v1": 2, "image.lsb.matching.v1": 3,
         "image.lsb.k2.v1": 4, "image.lsb.k3.v1": 5, "image.lsb.adaptive.v1": 6,
-        "image.dct.qim.v1": 7, "image.dwt.haar.qim.v1": 8,
+        "image.dct.qim.v1": 7, "image.dwt.haar.qim.v1": 8, "image.dct.luma.qim.v1": 9,
     }
 
 
 @pytest.mark.parametrize("algo_id", sorted(set(ALGOS) - KEYED))
 def test_plain_marked_autodetect(algo_id):
-    res = pipeline.embed(cover(), pipeline.Payload.from_text(MESSAGE), algo_id, with_ssim=False)
+    res = pipeline.embed(cover(algo_id), pipeline.Payload.from_text(MESSAGE), algo_id, with_ssim=False)
     out = pipeline.extract(roundtrip(res))
     assert out.text == MESSAGE and out.algorithm == algo_id
 
 
 @pytest.mark.parametrize("algo_id", ALGOS)
 def test_encrypted_marked_autodetect(algo_id):
-    res = pipeline.embed(cover(), pipeline.Payload.from_text(MESSAGE), algo_id,
+    res = pipeline.embed(cover(algo_id), pipeline.Payload.from_text(MESSAGE), algo_id,
                          password="pw-✓", kdf_params=FAST, with_ssim=False)
     stego = roundtrip(res)
     out = pipeline.extract(stego, password="pw-✓")
@@ -61,7 +66,7 @@ def test_encrypted_marked_autodetect(algo_id):
 
 @pytest.mark.parametrize("algo_id", ALGOS)
 def test_stealth_try_all(algo_id):
-    res = pipeline.embed(cover(), pipeline.Payload.from_text(MESSAGE), algo_id,
+    res = pipeline.embed(cover(algo_id), pipeline.Payload.from_text(MESSAGE), algo_id,
                          password="s3cret", profile=Profile.STEALTH, with_ssim=False)
     stego = roundtrip(res)
     out = pipeline.extract(stego, password="s3cret")
@@ -89,7 +94,7 @@ def test_explicit_wrong_algorithm_reports_mismatch():
 @pytest.mark.parametrize("algo_id", ALGOS)
 def test_capacity_report_matches_reality(algo_id):
     """The advertised usable capacity can actually be filled."""
-    cov = cover()
+    cov = cover(algo_id)
     rep = pipeline.capacity_report(cov, algo_id, encrypted=True)
     n = rep.usable_bytes - pipeline.Payload.from_text("").metadata_overhead()
     if n <= 0:

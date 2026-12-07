@@ -309,3 +309,110 @@ class InnerPayload:
             declared_mime=mime, created_at=created,
             unknown_tlvs={t: v for t, v in values.items() if t not in known},
         )
+
+
+# --------------------------------------------------------------------------- container v2
+# Robust preamble (spec 04 §8): a fixed-size core, RS-encoded with a fixed code and
+# written three times. The decoder majority-votes each bit across the copies, then
+# RS-decodes, without needing to read any field first.
+
+CONTAINER_V2 = 2
+V2_ROBUST_NSYM = 24
+V2_COPIES = 3
+_V2_CORE = struct.Struct(">4sBBBBBBIIIBB16s12sI")
+V2_CORE_LEN = _V2_CORE.size  # 56
+V2_PREAMBLE_LEN = (V2_CORE_LEN + V2_ROBUST_NSYM) * V2_COPIES  # 240
+V2_NSYM_CHOICES = (16, 32, 64)
+
+
+@dataclass(frozen=True)
+class RobustHeader:
+    flags: Flag
+    algo_code: int
+    nsym: int
+    body_len: int  # as embedded (after ECC)
+    message_len: int  # before ECC
+    body_crc: int  # CRC-32 of the body before ECC
+    kdf: KdfParams | None = None
+    salt: bytes | None = None
+    nonce: bytes | None = None
+
+    @property
+    def encrypted(self) -> bool:
+        return bool(self.flags & Flag.ENCRYPTED)
+
+    def core(self) -> bytes:
+        k = self.kdf or KdfParams(0, 0, 0)
+        return _V2_CORE.pack(MAGIC, CONTAINER_V2, int(self.flags), self.algo_code,
+                             int(EccId.REED_SOLOMON), self.nsym, 0, self.body_len,
+                             self.message_len, k.m_kib, k.t, k.p, self.salt or bytes(16),
+                             self.nonce or bytes(12), self.body_crc)
+
+    def aad(self) -> bytes:
+        """Associated data for AEAD: the core without the body CRC (computed after sealing)."""
+        return self.core()[:-4]
+
+
+def encode_robust_preamble(h: RobustHeader) -> bytes:
+    from ..codec.ecc import _codec
+
+    cw = bytes(_codec(V2_ROBUST_NSYM).encode(h.core()))
+    return cw * V2_COPIES
+
+
+def _majority(buf: bytes) -> tuple[bytes, int]:
+    """Bitwise majority vote over the copies. Returns (voted codeword, bytes repaired)."""
+    import numpy as np
+
+    n = V2_CORE_LEN + V2_ROBUST_NSYM
+    a = np.frombuffer(buf[:n * V2_COPIES], dtype=np.uint8).reshape(V2_COPIES, n)
+    bits = np.unpackbits(a, axis=1)
+    vote = (bits.sum(axis=0) * 2 > V2_COPIES).astype(np.uint8)
+    voted = np.packbits(vote)
+    repaired = int(np.count_nonzero((a != voted).any(axis=0)))
+    return bytes(voted), repaired
+
+
+def decode_robust_preamble(buf: bytes, limits: DecoderLimits) -> tuple[RobustHeader, int]:
+    """Majority-vote, RS-decode and validate. Returns (header, bytes repaired by vote or RS).
+
+    Reliable up to roughly 5 % random bit errors in the preamble region.
+    """
+    from reedsolo import ReedSolomonError
+
+    from ..codec.ecc import _codec, encoded_length
+
+    if len(buf) < V2_PREAMBLE_LEN:
+        raise NoPayloadFound("Carrier too small to contain a payload")
+    voted, repaired = _majority(buf)
+    try:
+        core, _, errata = _codec(V2_ROBUST_NSYM).decode(voted)
+    except ReedSolomonError:
+        raise NoPayloadFound() from None
+    (magic, version, flags, algo_code, ecc_id, nsym, reserved, body_len, message_len,
+     m_kib, t, p, salt, nonce, body_crc) = _V2_CORE.unpack(bytes(core))
+    if magic != MAGIC:
+        raise NoPayloadFound()
+    if version != CONTAINER_V2:
+        raise UnsupportedVersion(version=version)
+    if flags & RESERVED_FLAG_MASK or reserved or ecc_id != EccId.REED_SOLOMON:
+        raise UnsupportedVersion("Unknown fields in robust header")
+    if nsym not in V2_NSYM_CHOICES or body_len != encoded_length(message_len, nsym):
+        raise HeaderCorrupt("Inconsistent error-correction fields")
+    fl = Flag(flags)
+    if fl & Flag.KEYED_POSITIONS:
+        raise HeaderCorrupt("Keyed positions are not supported with error correction")
+    if message_len > limits.max_payload_bytes + 4096:
+        raise HeaderCorrupt("Declared payload length exceeds the limit")
+    kdf = None
+    if fl & Flag.ENCRYPTED:
+        if not (limits.kdf_m_kib_min <= m_kib <= limits.kdf_m_kib_max
+                and 1 <= t <= limits.kdf_t_max and 1 <= p <= limits.kdf_p_max):
+            raise ResourceLimitExceeded("Key-derivation parameters are outside the allowed bounds",
+                                        m_kib=m_kib, t=t, p=p)
+        kdf = KdfParams(m_kib, t, p)
+    elif m_kib or t or p or any(salt) or any(nonce):
+        raise HeaderCorrupt("Crypto fields set on an unencrypted payload")
+    h = RobustHeader(fl, algo_code, nsym, body_len, message_len, body_crc, kdf,
+                     salt if kdf else None, nonce if kdf else None)
+    return h, repaired + len(errata)

@@ -218,3 +218,93 @@ class HaarQIM(BlockQIM):
     basis: ClassVar[F64] = HAAR2
     coefficients: ClassVar[tuple[tuple[int, int], ...]] = ((0, 1), (1, 0))
     delta: ClassVar[float] = 6.0
+
+
+# ITU-R BT.601 luma weights, as used by JPEG's RGB → YCbCr conversion.
+LUMA = np.array([0.299, 0.587, 0.114])
+
+
+def luma(pixels: Pixels) -> F64:
+    x = pixels.astype(np.float64)
+    out: F64 = x[..., 0] if x.shape[2] == 1 else x[..., :3] @ LUMA
+    return out
+
+
+class LumaDctQIM(BlockQIM):
+    """QIM on the luminance plane, for robustness to JPEG.
+
+    JPEG converts RGB to YCbCr and subsamples chroma, so bits embedded in R, G and B
+    independently are destroyed by mild compression; luminance survives. The luma
+    change ΔY is added equally to R, G and B (the BT.601 weights sum to 1), so luma
+    moves by exactly the integer ΔY and chroma is nearly untouched. Low-frequency
+    coefficients and a large step (Δ = 32) trade capacity and some distortion for
+    robustness; the robustness matrix measures what that buys.
+    """
+
+    id: ClassVar[str] = "image.dct.luma.qim.v1"
+    code: ClassVar[int] = 9
+    name: ClassVar[str] = "Robust luma DCT QIM"
+    summary: ClassVar[str] = (
+        "QIM of three low-frequency coefficients per 8×8 block of the luminance plane, with a "
+        "large step. Very low capacity (3 bits per 64 pixels) but designed to survive "
+        "moderate JPEG compression together with error correction."
+    )
+    domain: ClassVar[str] = "dct"
+    block: ClassVar[int] = 8
+    basis: ClassVar[F64] = dct_matrix(8)
+    coefficients: ClassVar[tuple[tuple[int, int], ...]] = ((0, 1), (1, 0), (1, 1))
+    delta: ClassVar[float] = 32.0
+
+    def _grid(self, pixels: Pixels) -> tuple[int, int, int]:
+        return pixels.shape[0] // 8, pixels.shape[1] // 8, 1
+
+    def _slots(self, y: F64) -> tuple[F64, F64]:
+        coefs = self._coefs(self._to_blocks(y[:, :, None]))
+        ii = [p[0] for p in self.coefficients]
+        jj = [p[1] for p in self.coefficients]
+        return coefs, coefs[..., ii, jj].reshape(-1)
+
+    def embed_bits(self, pixels: Pixels, bits: Bits, key: bytes | None = None) -> Pixels:
+        self._check_capacity(pixels, bits.size)
+        n = bits.size
+        nby, nbx, _ = self._grid(pixels)
+        h, w = nby * 8, nbx * 8
+        out = pixels.astype(np.int16)
+        ii = [p[0] for p in self.coefficients]
+        jj = [p[1] for p in self.coefficients]
+        ch = slice(0, min(3, pixels.shape[2]))
+        for attempt in range(2):
+            first = True
+            for _ in range(MAX_ITERS + 1):
+                y = luma(out[:h, :w].astype(np.uint8))
+                coefs, flat = self._slots(y)
+                cur = flat[:n]
+                fix = np.ones(n, bool) if first else self._decode(cur) != bits
+                if not first and not fix.any():
+                    return out.astype(np.uint8)
+                first = False
+                new = flat.copy()
+                new[:n] = np.where(fix, self._quantise(cur, bits), cur)
+                coefs[..., ii, jj] = new.reshape(coefs[..., ii, jj].shape)
+                target = self._from_blocks(self._inverse(coefs))[:, :, 0]
+                d = np.rint(target - y).astype(np.int16)
+                out[:h, :w, ch] = np.clip(out[:h, :w, ch] + d[:, :, None], 0, 255)
+            if attempt == 0:
+                # Pull still-failing blocks away from 0/255 so clipping stops fighting, retry.
+                wrong = np.zeros(nby * nbx * len(ii), bool)
+                now = self._slots(luma(out[:h, :w].astype(np.uint8)))[1][:n]
+                wrong[:n] = self._decode(now) != bits
+                blocks = wrong.reshape(nby, nbx, len(ii)).any(axis=2)
+                mask = np.repeat(np.repeat(blocks, 8, axis=0), 8, axis=1)
+                region = out[:h, :w]
+                region[mask] = np.rint(16 + region[mask] * (223 / 255)).astype(np.int16)
+                continue
+        raise EmbeddingFailed()
+
+    def extract_bits(self, pixels: Pixels, n_bits: int, key: bytes | None = None) -> Bits:
+        if n_bits > self.capacity_bits(pixels):
+            raise CapacityExceeded(needed_bits=int(n_bits),
+                                   capacity_bits=self.capacity_bits(pixels))
+        nby, nbx, _ = self._grid(pixels)
+        y = luma(pixels[: nby * 8, : nbx * 8])
+        return self._decode(self._slots(y)[1][:n_bits])

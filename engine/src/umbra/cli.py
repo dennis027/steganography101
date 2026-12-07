@@ -92,6 +92,20 @@ def cmd_classify(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_robustness(args: argparse.Namespace) -> int:
+    from .image.io import LoadedImage
+    from .robustness import robustness_matrix
+
+    img = _load(args.cover)
+    if not isinstance(img, LoadedImage):
+        raise SystemExit("The robustness matrix supports images only")
+    rep = robustness_matrix(img, payload_bytes=args.payload_bytes,
+                            algorithms=args.algorithm or None,
+                            ecc_levels=tuple(args.ecc), attacks=args.attack or None)
+    _print(rep.to_dict())
+    return 0
+
+
 def _password(args: argparse.Namespace) -> str | None:
     """Passwords come from stdin or an interactive prompt, never from argv (visible in ps)."""
     if getattr(args, "password_stdin", False):
@@ -126,6 +140,7 @@ def cmd_embed(args: argparse.Namespace) -> int:
         "payload_sha256": result.payload_sha256,
         "encrypted": result.encrypted,
         "compressed": result.compressed,
+        "ecc_nsym": result.ecc_nsym,
         "capacity": result.capacity.to_dict(),
         "quality": result.quality.to_dict(),
     })
@@ -137,6 +152,7 @@ def _embed_kwargs(args: argparse.Namespace) -> dict[str, Any]:
         "password": _password(args),
         "profile": Profile(args.profile),
         "compress": not args.no_compress,
+        "ecc": None if args.ecc == "none" else args.ecc,
     }
 
 
@@ -203,6 +219,8 @@ def build_parser() -> argparse.ArgumentParser:
     _password_args(s)
     s.add_argument("--profile", choices=["marked", "stealth"], default="marked")
     s.add_argument("--no-compress", action="store_true")
+    s.add_argument("--ecc", choices=["none", "low", "medium", "high"], default="none",
+                   help="Reed–Solomon error correction (container v2; marked, non-keyed)")
     s.set_defaults(func=cmd_embed)
 
     s = sub.add_parser("extract", help="Recover a hidden payload")
@@ -222,6 +240,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("file")
     s.add_argument("--model", help="Model id (default: the shipped model)")
     s.set_defaults(func=cmd_classify)
+
+    s = sub.add_parser("robustness", help="Measure which algorithms survive which processing")
+    s.add_argument("cover")
+    s.add_argument("--payload-bytes", type=int, default=256)
+    s.add_argument("--algorithm", action="append", help="Repeatable; default: all image")
+    s.add_argument("--ecc", nargs="+", default=["none", "high"],
+                   choices=["none", "low", "medium", "high"])
+    s.add_argument("--attack", action="append", help="Repeatable; default: all attacks")
+    s.set_defaults(func=cmd_robustness)
 
     s = sub.add_parser("compare", help="Embed with several algorithms and compare (verified)")
     s.add_argument("cover")

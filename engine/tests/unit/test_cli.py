@@ -118,3 +118,17 @@ def test_cli_classify(tmp_path, capsys):
     assert main(["classify", str(cover)]) == 0
     out = json.loads(capsys.readouterr().out)
     assert 0 <= out["probability"] <= 1 and out["model_id"] == "umbra-steg-hgb-v1"
+
+
+def test_cli_embed_with_ecc_and_robustness(tmp_path, capsys):
+    cover = tmp_path / "c.png"
+    cover.write_bytes(encode(natural_like(128, 128)))
+    stego = tmp_path / "s.png"
+    assert main(["embed", str(cover), str(stego), "--text", "hi", "--ecc", "low"]) == 0
+    assert json.loads(capsys.readouterr().out)["ecc_nsym"] == 16
+    assert main(["extract", str(stego)]) == 0
+    capsys.readouterr()
+    assert main(["robustness", str(cover), "--payload-bytes", "32", "--algorithm",
+                 "image.lsb.sequential.v1", "--attack", "none", "--attack", "jpeg90"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert [c["recovered"] for c in rep["rows"][0]["cells"]] == [True, False]

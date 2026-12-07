@@ -21,6 +21,10 @@ def test_compare_without_password_skips_keyed():
     for r in runs:
         if r.keyed:
             assert r.status == "requires_password" and r.quality is None
+        elif r.algorithm == "image.dct.luma.qim.v1":
+            # 3 bits per 64 pixels: a 96×96 cover is honestly reported as too small.
+            assert r.status == "does_not_fit" and r.capacity.fits is False
+            assert r.error_code == "CAPACITY_EXCEEDED" and r.quality is None
         else:
             assert r.status == "ok", (r.algorithm, r.error_code)
             assert r.roundtrip_verified is True

@@ -1,0 +1,202 @@
+"""Base settings shared by all environments. Secrets come only from the environment."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+
+
+def env(name: str, default: str | None = None) -> str:
+    value = os.environ.get(name, default)
+    if value is None:
+        raise RuntimeError(f"Required environment variable {name} is not set")
+    return value
+
+
+def env_bool(name: str, default: bool = False) -> bool:
+    return os.environ.get(name, str(default)).lower() in {"1", "true", "yes", "on"}
+
+
+def env_int(name: str, default: int) -> int:
+    return int(os.environ.get(name, str(default)))
+
+
+SECRET_KEY = env("DJANGO_SECRET_KEY")
+DEBUG = False
+ALLOWED_HOSTS = [h for h in env("DJANGO_ALLOWED_HOSTS", "localhost").split(",") if h]
+CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "drf_spectacular",
+    "apps.common",
+    "apps.accounts",
+    "apps.audit",
+    "apps.media_store",
+    "apps.operations",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "apps.common.middleware.RequestIdMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ]
+        },
+    }
+]
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": env("POSTGRES_DB", "umbra"),
+        "USER": env("POSTGRES_USER", "umbra"),
+        "PASSWORD": env("POSTGRES_PASSWORD"),
+        "HOST": env("POSTGRES_HOST", "postgres"),
+        "PORT": env("POSTGRES_PORT", "5432"),
+        "CONN_MAX_AGE": 60,
+    }
+}
+
+AUTH_USER_MODEL = "accounts.User"
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
+USE_I18N = False
+USE_TZ = True
+
+STATIC_URL = "/django-static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- Storage -----------------------------------------------------------------
+UMBRA_STORE_ROOT = Path(env("UMBRA_STORE_ROOT", str(BASE_DIR / "var" / "store")))
+UMBRA_TMP_ROOT = Path(env("UMBRA_TMP_ROOT", "/tmp/umbra"))  # noqa: S108 - tmpfs in containers
+
+# --- Upload limits (NFR-PERF-04) ---------------------------------------------
+UMBRA_MAX_IMAGE_BYTES = env_int("UMBRA_MAX_IMAGE_BYTES", 40 * 1024 * 1024)
+UMBRA_MAX_IMAGE_PIXELS = env_int("UMBRA_MAX_IMAGE_PIXELS", 50_000_000)
+UMBRA_MAX_SYNC_IMAGE_PIXELS = env_int("UMBRA_MAX_SYNC_IMAGE_PIXELS", 25_000_000)
+UMBRA_MAX_PAYLOAD_BYTES = env_int("UMBRA_MAX_PAYLOAD_BYTES", 16 * 1024 * 1024)
+UMBRA_MAX_AUDIO_BYTES = env_int("UMBRA_MAX_AUDIO_BYTES", 200 * 1024 * 1024)
+UMBRA_MAX_VIDEO_BYTES = env_int("UMBRA_MAX_VIDEO_BYTES", 1024 * 1024 * 1024)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 200
+DATA_UPLOAD_MAX_NUMBER_FILES = 4
+
+# --- Security ------------------------------------------------------------------
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Strict"
+SESSION_COOKIE_AGE = 8 * 3600
+CSRF_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_HTTPONLY = False  # SPA must read it to send X-CSRFToken
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "no-referrer"
+X_FRAME_OPTIONS = "DENY"
+UMBRA_LOGIN_MAX_FAILURES = env_int("UMBRA_LOGIN_MAX_FAILURES", 5)
+UMBRA_LOGIN_LOCKOUT_SECONDS = env_int("UMBRA_LOGIN_LOCKOUT_SECONDS", 900)
+UMBRA_EXTRACTED_RETENTION_HOURS = env_int("UMBRA_EXTRACTED_RETENTION_HOURS", 24)
+
+# --- DRF -----------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "apps.common.errors.problem_exception_handler",
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.environ.get("UMBRA_THROTTLE_LOGIN", "10/min"),
+        "stego": os.environ.get("UMBRA_THROTTLE_STEGO", "30/min"),
+        "analysis": os.environ.get("UMBRA_THROTTLE_ANALYSIS", "30/min"),
+    },
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Umbra API",
+    "DESCRIPTION": "Steganography, steganalysis and media forensics platform",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+}
+
+# --- Celery (ADR-003: IDs only, never secrets) --------------------------------
+CELERY_BROKER_URL = env("REDIS_URL", "redis://redis:6379/0")
+CELERY_RESULT_BACKEND = None
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SOFT_TIME_LIMIT = env_int("UMBRA_TASK_SOFT_LIMIT", 600)
+CELERY_TASK_TIME_LIMIT = env_int("UMBRA_TASK_HARD_LIMIT", 660)
+CELERY_TASK_ROUTES = {
+    "apps.analysis.tasks.*": {"queue": "analysis"},
+    "apps.operations.tasks.*": {"queue": "media"},
+    "apps.reports.tasks.*": {"queue": "analysis"},
+    "apps.ml_registry.tasks.*": {"queue": "ml"},
+}
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("REDIS_CACHE_URL", "redis://redis:6379/1"),
+    }
+}
+
+# --- Logging (NFR-OBS-01) -------------------------------------------------------
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "request_id": {"()": "apps.common.logging.RequestIdFilter"},
+        "scrub": {"()": "apps.common.logging.SecretScrubFilter"},
+    },
+    "formatters": {"json": {"()": "apps.common.logging.JsonFormatter"}},
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "json",
+            "filters": ["request_id", "scrub"],
+        }
+    },
+    "root": {"handlers": ["console"], "level": os.environ.get("UMBRA_LOG_LEVEL", "INFO")},
+    "loggers": {"django.request": {"level": "WARNING"}, "django.server": {"level": "WARNING"}},
+}

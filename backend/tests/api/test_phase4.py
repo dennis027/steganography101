@@ -61,7 +61,9 @@ def test_compare_all_algorithms(client_for):
     runs = {r["algorithm"]: r for r in body["runs"]}
     assert set(runs) == set(ALL_IDS)
     assert all(r["status"] == "ok" and r["roundtrip_verified"] for r in runs.values())
-    assert all(r["detectability"] is None for r in runs.values())
+    # Detectability is measured on every verified output; marked headers are a signature.
+    assert all(r["detectability"]["signature"] for r in runs.values())
+    assert all(r["detectability"]["verdict"] == "STRONG" for r in runs.values())
     for algo_id, uri in body["previews"].items():
         assert algo_id in runs
         assert base64.b64decode(uri.split(",", 1)[1])[:8] == b"\x89PNG\r\n\x1a\n"

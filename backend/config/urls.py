@@ -9,6 +9,7 @@ api_v1 = [
     path("auth/", include("apps.accounts.urls")),
     path("", include("apps.operations.urls")),
     path("", include("apps.media_store.urls")),
+    path("", include("apps.analysis.urls")),
     path("", include("apps.audit.urls")),
 ]
 

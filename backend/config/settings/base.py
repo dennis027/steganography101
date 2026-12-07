@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.media_store",
     "apps.operations",
+    "apps.analysis",
 ]
 
 MIDDLEWARE = [
@@ -122,6 +123,9 @@ UMBRA_MAX_AUDIO_BYTES = env_int("UMBRA_MAX_AUDIO_BYTES", 200 * 1024 * 1024)
 # Synchronous (password-bearing) audio requests: 10 minutes of 48 kHz audio.
 UMBRA_MAX_SYNC_AUDIO_BYTES = env_int("UMBRA_MAX_SYNC_AUDIO_BYTES", 128 * 1024 * 1024)
 UMBRA_MAX_SYNC_AUDIO_FRAMES = env_int("UMBRA_MAX_SYNC_AUDIO_FRAMES", 48_000 * 60 * 10)
+# Steganalysis runs in a worker; detectors hold int64 copies, so cap the size.
+UMBRA_MAX_ANALYSIS_IMAGE_PIXELS = env_int("UMBRA_MAX_ANALYSIS_IMAGE_PIXELS", 25_000_000)
+UMBRA_MAX_ANALYSIS_AUDIO_FRAMES = env_int("UMBRA_MAX_ANALYSIS_AUDIO_FRAMES", 48_000 * 60 * 30)
 UMBRA_MAX_VIDEO_BYTES = env_int("UMBRA_MAX_VIDEO_BYTES", 1024 * 1024 * 1024)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024

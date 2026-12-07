@@ -1,0 +1,157 @@
+"""Command-line interface over the engine (FR-CORE-05).
+
+Examples::
+
+    umbra capacity cover.png
+    umbra embed cover.png out.png --text "hello"
+    umbra embed cover.png out.png --file report.pdf
+    umbra extract out.png [--out-dir recovered/]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from . import pipeline
+from .core.errors import UmbraError
+from .core.sanitize import sanitize_filename
+from .core.types import ContentType
+from .image.algorithms import list_algorithms
+from .image.io import load_image, save_png
+
+
+def _load(path: str) -> Any:
+    return load_image(Path(path).read_bytes())
+
+
+def _print(obj: Any) -> None:
+    print(json.dumps(obj, indent=2, default=str))
+
+
+def cmd_algorithms(_: argparse.Namespace) -> int:
+    _print([a.info.__dict__ for a in list_algorithms()])
+    return 0
+
+
+def cmd_capacity(args: argparse.Namespace) -> int:
+    img = _load(args.image)
+    payload = None
+    if args.payload_bytes is not None:
+        payload = pipeline.Payload(ContentType.FILE, b"\0" * args.payload_bytes, "x")
+    _print(pipeline.capacity_report(img, args.algorithm, payload).to_dict())
+    return 0
+
+
+def _password(args: argparse.Namespace) -> str | None:
+    if getattr(args, "password_stdin", False):
+        return sys.stdin.readline().rstrip("\n")
+    return None
+
+
+def cmd_embed(args: argparse.Namespace) -> int:
+    img = _load(args.cover)
+    if (args.text is None) == (args.file is None):
+        print("error: exactly one of --text or --file is required", file=sys.stderr)
+        return 2
+    if args.text is not None:
+        payload = pipeline.Payload.from_text(args.text)
+    else:
+        p = Path(args.file)
+        payload = pipeline.Payload.from_file(p.read_bytes(), p.name)
+    result = pipeline.embed(img, payload, args.algorithm, **_embed_kwargs(args))
+    out = Path(args.output)
+    if out.resolve() == Path(args.cover).resolve():
+        print("error: output must differ from the cover (originals are preserved)", file=sys.stderr)
+        return 2
+    out.write_bytes(save_png(result.stego))
+    _print({
+        "output": str(out),
+        "algorithm": result.algorithm,
+        "frame_bytes": result.frame_bytes,
+        "payload_sha256": result.payload_sha256,
+        "encrypted": result.encrypted,
+        "compressed": result.compressed,
+        "capacity": result.capacity.to_dict(),
+        "quality": result.quality.to_dict(),
+    })
+    return 0
+
+
+def _embed_kwargs(args: argparse.Namespace) -> dict[str, Any]:
+    return {}
+
+
+def cmd_extract(args: argparse.Namespace) -> int:
+    img = _load(args.stego)
+    res = pipeline.extract(img, args.algorithm, **_extract_kwargs(args))
+    info: dict[str, Any] = {
+        "algorithm": res.algorithm,
+        "content_type": res.content_type.name,
+        "sha256": res.sha256,
+        "integrity_verified": res.integrity_verified,
+        "encrypted": res.encrypted,
+        "size": len(res.data),
+    }
+    if res.content_type is ContentType.TEXT:
+        info["text"] = res.text
+    else:
+        out_dir = Path(args.out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        target = out_dir / sanitize_filename(res.filename)
+        if target.exists():
+            target = out_dir / f"{target.stem}.recovered{target.suffix}"
+        target.write_bytes(res.data)  # written as data only; never executed
+        info["filename"] = res.filename
+        info["written_to"] = str(target)
+    _print(info)
+    return 0
+
+
+def _extract_kwargs(args: argparse.Namespace) -> dict[str, Any]:
+    return {}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="umbra", description="Umbra steganography engine CLI")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("algorithms", help="List registered algorithms")
+    s.set_defaults(func=cmd_algorithms)
+
+    s = sub.add_parser("capacity", help="Show cover capacity")
+    s.add_argument("image")
+    s.add_argument("--algorithm", default=pipeline.DEFAULT_ALGORITHM)
+    s.add_argument("--payload-bytes", type=int)
+    s.set_defaults(func=cmd_capacity)
+
+    s = sub.add_parser("embed", help="Hide text or a file in an image")
+    s.add_argument("cover")
+    s.add_argument("output")
+    s.add_argument("--text")
+    s.add_argument("--file")
+    s.add_argument("--algorithm", default=pipeline.DEFAULT_ALGORITHM)
+    s.set_defaults(func=cmd_embed)
+
+    s = sub.add_parser("extract", help="Recover a hidden payload")
+    s.add_argument("stego")
+    s.add_argument("--algorithm", default=None, help="Default: auto-detect (marked profile)")
+    s.add_argument("--out-dir", default=".")
+    s.set_defaults(func=cmd_extract)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return int(args.func(args))
+    except UmbraError as exc:
+        _print({"error": exc.code, "message": exc.message, "details": exc.details})
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

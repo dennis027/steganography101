@@ -1,0 +1,56 @@
+import json
+
+from tests.conftest import encode, natural_like
+from umbra.cli import main
+
+
+def test_cli_embed_extract_text(tmp_path, capsys):
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(encode(natural_like(40, 40)))
+    out = tmp_path / "stego.png"
+    assert main(["embed", str(cover), str(out), "--text", "cli secret"]) == 0
+    capsys.readouterr()
+    assert main(["extract", str(out)]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["text"] == "cli secret"
+    assert info["integrity_verified"] is True
+
+
+def test_cli_file_roundtrip_and_sanitised_output(tmp_path, capsys):
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(encode(natural_like(64, 64)))
+    payload = tmp_path / "notes.txt"
+    payload.write_bytes(b"file payload")
+    out = tmp_path / "stego.png"
+    assert main(["embed", str(cover), str(out), "--file", str(payload)]) == 0
+    capsys.readouterr()
+    rec = tmp_path / "rec"
+    assert main(["extract", str(out), "--out-dir", str(rec)]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert (rec / "notes.txt").read_bytes() == b"file payload"
+    assert info["filename"] == "notes.txt"
+
+
+def test_cli_refuses_overwriting_cover(tmp_path, capsys):
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(encode(natural_like(40, 40)))
+    before = cover.read_bytes()
+    assert main(["embed", str(cover), str(cover), "--text", "x"]) == 2
+    assert cover.read_bytes() == before
+
+
+def test_cli_error_codes(tmp_path, capsys):
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(encode(natural_like(40, 40)))
+    assert main(["extract", str(cover)]) == 1
+    assert json.loads(capsys.readouterr().out)["error"] == "NO_PAYLOAD_FOUND"
+
+
+def test_cli_capacity_and_algorithms(tmp_path, capsys):
+    cover = tmp_path / "cover.png"
+    cover.write_bytes(encode(natural_like(40, 40)))
+    assert main(["capacity", str(cover), "--payload-bytes", "100"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["fits"] is True and rep["carrier_bytes"] == 600
+    assert main(["algorithms"]) == 0
+    assert "image.lsb.sequential.v1" in capsys.readouterr().out

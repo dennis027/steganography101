@@ -21,6 +21,7 @@ from . import pipeline
 from .core.errors import UmbraError
 from .core.sanitize import sanitize_filename
 from .core.types import ContentType, Profile
+from .forensics.filetype import identify
 from .image.algorithms import list_algorithms
 from .image.io import load_image, save_png
 
@@ -66,6 +67,7 @@ def cmd_embed(args: argparse.Namespace) -> int:
     else:
         p = Path(args.file)
         payload = pipeline.Payload.from_file(p.read_bytes(), p.name)
+        pipeline.validate_payload(payload)
     result = pipeline.embed(img, payload, args.algorithm, **_embed_kwargs(args))
     out = Path(args.output)
     if out.resolve() == Path(args.cover).resolve():
@@ -113,7 +115,9 @@ def cmd_extract(args: argparse.Namespace) -> int:
         if target.exists():
             target = out_dir / f"{target.stem}.recovered{target.suffix}"
         target.write_bytes(res.data)  # written as data only; never executed
+        ft = identify(res.data)
         info["filename"] = res.filename
+        info["detected_type"] = ft.mime
         info["written_to"] = str(target)
     _print(info)
     return 0

@@ -29,7 +29,9 @@ from .core.errors import (
     NoPayloadFound,
     NoPayloadOrWrongPassword,
     PasswordRequired,
+    ResourceLimitExceeded,
     UmbraError,
+    UnsupportedMedia,
     UnsupportedVersion,
 )
 from .core.sanitize import sanitize_filename
@@ -37,6 +39,7 @@ from .core.types import CapacityReport, ContentType, ExtractedPayload, Profile
 from .crypto import aead
 from .crypto.kdf import DEFAULT_PARAMS, SALT_LEN, derive_master_key
 from .crypto.keys import DerivedKeys, derive_keys
+from .forensics.filetype import DEFAULT_ALLOWED_CATEGORIES, FileType, identify
 from .image.algorithms import ImageAlgorithm, get_algorithm, get_algorithm_by_code, list_algorithms
 from .image.algorithms.base import PUBLIC_PREFIX_SLOTS, Pixels
 from .image.io import LoadedImage
@@ -96,6 +99,28 @@ class EmbedResult:
     encrypted: bool
     profile: Profile
     warnings: list[str] = field(default_factory=list)
+
+
+DEFAULT_MAX_PAYLOAD_BYTES = 16 * 1024 * 1024
+
+
+def validate_payload(
+    payload: Payload,
+    *,
+    max_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES,
+    allowed_categories: frozenset[str] = DEFAULT_ALLOWED_CATEGORIES,
+) -> FileType:
+    """Apply the payload policy (FR-IMG-07): size cap and content-detected type allow-list.
+
+    Returns the detected type. Extensions and declared MIME types are ignored.
+    """
+    if len(payload.data) > max_bytes:
+        raise ResourceLimitExceeded("Payload exceeds the maximum allowed size",
+                                    size=len(payload.data), limit=max_bytes)
+    ft = identify(payload.data)
+    if payload.content_type is ContentType.FILE and ft.category not in allowed_categories:
+        raise UnsupportedMedia("This file type may not be hidden", category=ft.category)
+    return ft
 
 
 def _overheads(payload_meta: int, encrypted: bool, profile: Profile) -> dict[str, int]:

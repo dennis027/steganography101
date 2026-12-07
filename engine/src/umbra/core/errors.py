@@ -85,3 +85,8 @@ class InvalidParameter(UmbraError):
 class AlgorithmMismatch(UmbraError):
     code = "ALGORITHM_MISMATCH"
     default_message = "The payload was embedded with a different algorithm"
+
+
+class EmbeddingFailed(UmbraError):
+    code = "EMBEDDING_FAILED"
+    default_message = "The cover could not hold the payload stably; try another algorithm"

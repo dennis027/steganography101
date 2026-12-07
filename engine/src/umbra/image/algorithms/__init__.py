@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ...core.errors import InvalidParameter
 from .base import ImageAlgorithm
+from .block_qim import DctQIM, HaarQIM
 from .lsb_adaptive import AdaptiveLSB
 from .lsb_kbit import ThreeBitLSB, TwoBitLSB
 from .lsb_random import MatchingLSB, RandomLSB
@@ -39,5 +40,7 @@ register(MatchingLSB())
 register(TwoBitLSB())
 register(ThreeBitLSB())
 register(AdaptiveLSB())
+register(DctQIM())
+register(HaarQIM())
 
 __all__ = ["ImageAlgorithm", "get_algorithm", "get_algorithm_by_code", "list_algorithms"]

@@ -2,7 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AlgorithmInfo, AuditEntry, ModelCard, ChainVerification, CompareResponse, EmbedResponse, ExtractResponse, Operation, Page, User,
+  AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
+  CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User,
 } from './models';
 
 const API = '/api/v1';
@@ -85,6 +86,68 @@ export class ApiService {
   }
   verifyAudit(): Observable<ChainVerification> {
     return this.http.get<ChainVerification>(`${API}/audit/verify`);
+  }
+
+  // ---- Cases & evidence (Phase 10) ----
+  cases(): Observable<{ results: CaseSummary[] }> {
+    return this.http.get<{ results: CaseSummary[] }>(`${API}/cases`);
+  }
+  createCase(body: { title: string; description: string }): Observable<CaseSummary> {
+    return this.http.post<CaseSummary>(`${API}/cases`, body);
+  }
+  case(id: string): Observable<CaseDetail> {
+    return this.http.get<CaseDetail>(`${API}/cases/${id}`);
+  }
+  setCaseStatus(id: string, status: CaseStatus): Observable<CaseSummary> {
+    return this.http.patch<CaseSummary>(`${API}/cases/${id}`, { status });
+  }
+  members(id: string): Observable<{ members: CaseMember[]; candidates: { username: string; display_name: string }[] }> {
+    return this.http.get<{ members: CaseMember[]; candidates: { username: string; display_name: string }[] }>(`${API}/cases/${id}/members`);
+  }
+  addMember(id: string, username: string, role_in_case: CaseRole): Observable<CaseMember> {
+    return this.http.post<CaseMember>(`${API}/cases/${id}/members`, { username, role_in_case });
+  }
+  removeMember(id: string, username: string): Observable<void> {
+    return this.http.delete<void>(`${API}/cases/${id}/members/${encodeURIComponent(username)}`);
+  }
+  evidenceList(caseId: string): Observable<{ results: EvidenceItem[] }> {
+    return this.http.get<{ results: EvidenceItem[] }>(`${API}/cases/${caseId}/evidence`);
+  }
+  registerEvidence(caseId: string, form: FormData): Observable<EvidenceItem> {
+    return this.http.post<EvidenceItem>(`${API}/cases/${caseId}/evidence`, form);
+  }
+  evidence(id: string): Observable<EvidenceDetail> {
+    return this.http.get<EvidenceDetail>(`${API}/evidence/${id}`);
+  }
+  verifyEvidence(id: string): Observable<EvidenceItem> {
+    return this.http.post<EvidenceItem>(`${API}/evidence/${id}/verify`, {});
+  }
+  custody(id: string): Observable<{ results: CustodyEvent[] }> {
+    return this.http.get<{ results: CustodyEvent[] }>(`${API}/evidence/${id}/custody`);
+  }
+  analyzeEvidence(id: string, method: 'statistical' | 'ml'): Observable<Operation> {
+    return this.http.post<Operation>(`${API}/evidence/${id}/analyze`, { method });
+  }
+  evidenceDownloadUrl(id: string): string {
+    return `${API}/evidence/${id}/download`;
+  }
+  caseOperations(caseId: string): Observable<{ results: EvidenceOperation[] }> {
+    return this.http.get<{ results: EvidenceOperation[] }>(`${API}/cases/${caseId}/operations`);
+  }
+  findings(caseId: string): Observable<{ results: Finding[] }> {
+    return this.http.get<{ results: Finding[] }>(`${API}/cases/${caseId}/findings`);
+  }
+  addFinding(caseId: string, body: Record<string, unknown>): Observable<Finding> {
+    return this.http.post<Finding>(`${API}/cases/${caseId}/findings`, body);
+  }
+  reports(caseId: string): Observable<{ results: CaseReport[] }> {
+    return this.http.get<{ results: CaseReport[] }>(`${API}/cases/${caseId}/reports`);
+  }
+  generateReport(caseId: string, body: { evidence_ids: string[]; analyst_conclusion: string }): Observable<CaseReport> {
+    return this.http.post<CaseReport>(`${API}/cases/${caseId}/reports`, body);
+  }
+  reportDownloadUrl(id: string, format: 'pdf' | 'json'): string {
+    return `${API}/reports/${id}/download?format=${format}`;
   }
 
   /** Cursor links come back absolute; keep requests same-origin. */

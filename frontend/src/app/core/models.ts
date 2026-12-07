@@ -261,3 +261,41 @@ export interface RobustnessRow { algorithm: string; name: string; ecc: string;
   cells: RobustnessCell[]; error_code: string | null }
 export interface RobustnessReport { payload_bytes: number; attacks: Record<string, string>; rows: RobustnessRow[];
   warnings: string[]; image: { width: number; height: number; channels: string[] } }
+
+// ---- Phase 10: cases, evidence, custody, findings, reports ----
+export type CaseStatus = 'OPEN' | 'ON_HOLD' | 'CLOSED';
+export type CaseRole = 'LEAD' | 'ANALYST' | 'VIEWER';
+export type FindingKind = 'OBSERVED_FACT' | 'ANALYST_INTERPRETATION' | 'AUTOMATED_RESULT';
+export interface UserRef { id: string; username: string; display_name: string }
+export interface CaseSummary {
+  id: string; case_number: string; title: string; description: string; status: CaseStatus;
+  created_by: UserRef; created_at: string; closed_at: string | null; evidence_count: number; my_role: CaseRole | null;
+}
+export interface CaseMember { user: UserRef; role_in_case: CaseRole; added_by: UserRef; added_at: string }
+export interface CaseDetail extends CaseSummary { members: CaseMember[] }
+export interface EvidenceItem {
+  id: string; evidence_number: string; case_id: string; case_number: string; registered_sha256: string;
+  source_description: string; acquired_at: string | null; registered_by: UserRef; registered_at: string;
+  last_verified_at: string | null; integrity_status: 'VERIFIED' | 'MISMATCH' | 'UNVERIFIED';
+  file: { filename: string; size_bytes: number; md5: string; detected_mime: string; media_kind: string };
+}
+export interface EvidenceOperation {
+  id: string; kind: string; status: string; created_at: string; user: string; error_code: string;
+  verdict?: Verdict; probability?: number; label?: string; evidence_id?: string; evidence_number?: string;
+}
+export interface EvidenceDetail extends EvidenceItem {
+  operations: EvidenceOperation[]; my_role: CaseRole | null; case_status: CaseStatus;
+}
+export interface CustodyEvent {
+  id: number; action: string; actor: UserRef; at: string; sha256_at_event: string;
+  operation_id: string | null; report_id: string | null; notes: string;
+}
+export interface Finding {
+  id: string; kind: FindingKind; text: string; evidence_item_id: string | null; evidence_number: string | null;
+  operation_id: string | null; author: UserRef; created_at: string; superseded_by_id: string | null; supersedes_id: string | null;
+}
+export interface CaseReport {
+  id: string; report_number: string; case_id: string; case_number: string; template_version: string;
+  status: 'QUEUED' | 'READY' | 'FAILED'; operation_id: string; analyst_conclusion: string; sha256_pdf: string;
+  sha256_json: string; audit_head_hash: string; generated_by: string; generated_at: string; evidence_numbers: string[];
+}

@@ -9,6 +9,7 @@ urlpatterns = [
     path("cases/<uuid:case_id>/members/<str:username>", views.MemberDetailView.as_view()),
     path("cases/<uuid:case_id>/evidence", views.EvidenceListView.as_view()),
     path("cases/<uuid:case_id>/findings", views.FindingsView.as_view()),
+    path("cases/<uuid:case_id>/operations", views.CaseOperationsView.as_view()),
     path("evidence/<uuid:evidence_id>", views.EvidenceDetailView.as_view()),
     path("evidence/<uuid:evidence_id>/verify", views.EvidenceVerifyView.as_view()),
     path("evidence/<uuid:evidence_id>/custody", views.CustodyView.as_view()),

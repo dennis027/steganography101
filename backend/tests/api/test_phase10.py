@@ -166,6 +166,8 @@ def test_analyse_evidence_in_place(client_for, django_capture_on_commit_callback
     detail = c.get(f"/api/v1/evidence/{ev['id']}").json()
     assert {o["kind"] for o in detail["operations"]} == {"ANALYZE_IMAGE", "ML_CLASSIFY"}
     assert any("verdict" in o for o in detail["operations"])
+    listed = c.get(f"/api/v1/cases/{detail['case_id']}/operations").json()["results"]
+    assert {o["evidence_number"] for o in listed} == {ev["evidence_number"]} and len(listed) == 2
 
 
 @pytest.mark.django_db

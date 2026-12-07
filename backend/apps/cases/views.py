@@ -247,6 +247,20 @@ class EvidenceAnalyzeView(APIView):
         return Response(OperationSerializer(op).data, status=status.HTTP_202_ACCEPTED)
 
 
+class CaseOperationsView(APIView):
+    """Analyses of this case's evidence (any member's), newest first: what findings can cite."""
+
+    permission_classes = [CaseReaders]
+
+    def get(self, request: Request, case_id: str) -> Response:
+        case = svc.get_case(request.user, case_id)
+        ops = (Operation.objects.filter(evidence_item__case=case)
+               .select_related("user", "evidence_item").order_by("-created_at")[:500])
+        return Response({"results": [
+            {**_ops_summary(o), "evidence_id": str(o.evidence_item_id),
+             "evidence_number": o.evidence_item.evidence_number} for o in ops]})
+
+
 class FindingsView(APIView):
     permission_classes = [CaseReaders]
 

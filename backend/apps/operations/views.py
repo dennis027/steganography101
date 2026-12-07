@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from typing import Any
+
 from django.db.models import QuerySet
+from django.http import StreamingHttpResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
 from rest_framework import generics
@@ -11,6 +14,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.models import Role
+from apps.audit import services as audit
+from apps.common.csv_export import csv_response
 from apps.common.permissions import IsOperator, IsOperatorOrInvestigator
 from apps.media_store.services import read_upload
 from umbra.core.types import Profile
@@ -187,14 +192,33 @@ class OperationListView(generics.ListAPIView):
     pagination_class = OperationPagination
 
     def get_queryset(self) -> QuerySet[Operation]:
-        qs = visible_operations(self.request.user)
-        kind = self.request.query_params.get("kind")
-        status = self.request.query_params.get("status")
-        if kind:
-            qs = qs.filter(kind=kind)
-        if status:
-            qs = qs.filter(status=status)
-        return qs
+        return filter_operations(visible_operations(self.request.user), self.request.query_params)
+
+
+def filter_operations(qs: QuerySet[Operation], p: Any) -> QuerySet[Operation]:
+    if p.get("kind"):
+        qs = qs.filter(kind=p["kind"])
+    if p.get("status"):
+        qs = qs.filter(status=p["status"])
+    return qs
+
+
+class OperationExportView(APIView):
+    """CSV of the operations the caller may see, with the list's filters."""
+
+    def get(self, request: Request) -> StreamingHttpResponse:
+        qs = filter_operations(visible_operations(request.user), request.query_params) \
+            .order_by("-created_at")
+        total = qs.count()
+        audit.record("export.csv", request=request, object_type="operation",
+                     details={"kind": "operations", "count": total})
+        rows = ([o.created_at, o.id, o.kind, o.status, o.algorithm_id, o.encrypted, o.user.username,
+                 o.result_summary.get("payload_sha256", ""), o.result_summary.get("payload_bytes", ""),
+                 o.error_code, o.started_at, o.finished_at]
+                for o in qs.iterator(chunk_size=500))
+        return csv_response("operations", ["created_at", "id", "kind", "status", "algorithm", "encrypted",
+                                           "user", "payload_sha256", "payload_bytes", "error_code",
+                                           "started_at", "finished_at"], rows, total)
 
 
 class OperationDetailView(generics.RetrieveAPIView):

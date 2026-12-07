@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count
-from django.http import HttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.request import Request
@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import Role, User
 from apps.audit import services as audit
 from apps.common.auth import user_of
+from apps.common.csv_export import csv_response
 from apps.common.errors import ApiProblem
 from apps.common.permissions import IsInvestigator, roles_required
 from apps.media_store.services import download_response, read_upload
@@ -174,6 +175,27 @@ class EvidenceListView(APIView):
                                      ser.validated_data["source_description"],
                                      ser.validated_data["acquired_at"])
         return Response(EvidenceSerializer(item).data, status=status.HTTP_201_CREATED)
+
+
+class EvidenceExportView(APIView):
+    """The case's evidence register as CSV: numbers, hashes, sources and integrity state."""
+
+    permission_classes = [CaseReaders]
+
+    def get(self, request: Request, case_id: str) -> StreamingHttpResponse:
+        case = svc.get_case(request.user, case_id)
+        qs = case.evidence.select_related("stored_file", "registered_by").order_by("registered_at")
+        total = qs.count()
+        audit.record("export.csv", request=request, object_type="case", object_id=case.id,
+                     details={"kind": "evidence", "case_number": case.case_number, "count": total})
+        rows = ([e.evidence_number, e.stored_file.client_filename, e.registered_sha256,
+                 e.stored_file.size_bytes, e.stored_file.detected_mime, e.source_description,
+                 e.acquired_at, e.registered_by.username, e.registered_at, e.integrity_status,
+                 e.last_verified_at] for e in qs)
+        return csv_response(f"{case.case_number}-evidence",
+                            ["evidence_number", "filename", "sha256", "size_bytes", "mime", "source",
+                             "acquired_at", "registered_by", "registered_at", "integrity",
+                             "last_verified_at"], rows, total)
 
 
 class EvidenceDetailView(APIView):

@@ -1,12 +1,13 @@
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, re_path
+from django.urls import URLPattern, URLResolver, include, path, re_path
 from drf_spectacular.views import SpectacularAPIView
 
 from apps.accounts.urls import admin_urlpatterns
 from apps.common import views as common_views
+from apps.common.search import SearchView
 
-api_v1 = [
+api_v1: list[URLPattern | URLResolver] = [
     path("auth/", include("apps.accounts.urls")),
     path("admin/", include(admin_urlpatterns)),
     path("", include("apps.operations.urls")),
@@ -18,6 +19,7 @@ api_v1 = [
     path("", include("apps.reports.urls")),
     path("", include("apps.tools.urls")),
     path("", include("apps.notifications.urls")),
+    path("search", SearchView.as_view()),
 ]
 
 urlpatterns = [

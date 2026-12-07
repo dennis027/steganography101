@@ -18,5 +18,6 @@ UMBRA_STORE_ROOT = __import__("pathlib").Path(tempfile.mkdtemp(prefix="umbra-sto
 UMBRA_TMP_ROOT = __import__("pathlib").Path(tempfile.mkdtemp(prefix="umbra-tmp-"))
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,
-    "DEFAULT_THROTTLE_RATES": {"login": "1000/min", "stego": "1000/min", "analysis": "1000/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "1000/min", "stego": "1000/min", "analysis": "1000/min",
+                               "search": "1000/min"},
 }

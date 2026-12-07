@@ -174,6 +174,7 @@ REST_FRAMEWORK = {
         "login": os.environ.get("UMBRA_THROTTLE_LOGIN", "10/min"),
         "stego": os.environ.get("UMBRA_THROTTLE_STEGO", "30/min"),
         "analysis": os.environ.get("UMBRA_THROTTLE_ANALYSIS", "30/min"),
+        "search": os.environ.get("UMBRA_THROTTLE_SEARCH", "120/min"),
     },
 }
 

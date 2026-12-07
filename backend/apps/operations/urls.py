@@ -19,5 +19,6 @@ urlpatterns = [
     path("stego/video/embed", views.VideoEmbedView.as_view()),
     path("stego/video/extract", views.VideoExtractView.as_view()),
     path("operations", views.OperationListView.as_view()),
+    path("operations/export.csv", views.OperationExportView.as_view()),
     path("operations/<uuid:operation_id>", views.OperationDetailView.as_view()),
 ]

@@ -35,6 +35,7 @@ def test_wrong_password_generic_error_and_audited(users):
     resp = c.post("/api/v1/auth/login", {"username": "operator", "password": "nope"}, format="json")
     assert resp.status_code == 401
     assert resp.json()["code"] == "INVALID_CREDENTIALS"
+    assert APIClient().get("/api/v1/auth/me").json()["code"] == "NOT_AUTHENTICATED"
     unknown = c.post("/api/v1/auth/login", {"username": "ghost", "password": "nope"}, format="json")
     assert unknown.json()["detail"] == resp.json()["detail"]  # no user enumeration
     assert AuditLogEntry.objects.filter(action="auth.login", outcome="FAILURE").count() == 2

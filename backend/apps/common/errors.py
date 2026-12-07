@@ -75,6 +75,8 @@ def problem_exception_handler(exc: Exception, context: dict[str, Any]) -> Respon
             record("authz.denied", request=request, outcome="DENIED",
                    details={"path": request.path[:200], "method": request.method})
     code, title = _DEFAULT_CODES.get(response.status_code, ("ERROR", "Request failed"))
+    if isinstance(exc, (exceptions.NotAuthenticated, exceptions.AuthenticationFailed)):
+        code, title = _DEFAULT_CODES[401]
     errors = None
     detail = ""
     if isinstance(exc, exceptions.ValidationError):

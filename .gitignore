@@ -1,0 +1,9 @@
+.env
+*.pyc
+__pycache__/
+.venv/
+node_modules/
+media/
+datasets/
+*.joblib
+*.pt

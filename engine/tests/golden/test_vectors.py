@@ -37,3 +37,50 @@ def test_sequential_text_frame_v1():
 def test_golden_frame_decodes():
     res = pipeline.embed(golden_cover(), pipeline.Payload.from_text("Umbra golden vector v1"), SEQ)
     assert pipeline.extract(res.stego).text == "Umbra golden vector v1"
+
+
+# --- Algorithm slot layouts (Phase 4). Fixed cover, fixed 700-bit pattern. ---------------
+from pathlib import Path  # noqa: E402
+
+from umbra.image.algorithms.permutation import FeistelPermutation  # noqa: E402
+from umbra.image.io import load_image  # noqa: E402
+
+GOLDEN_DIR = Path(__file__).parent
+GOLDEN_KEY = bytes(range(32))
+ALGO_STEGO_SHA256 = {
+    "image.lsb.random.v1": "03bd11dca846ed4d43608847334076c6b950e7c691f493e65c54b67016da1cc5",
+    "image.lsb.k2.v1": "41b0635b039d1b0519ed62d1991cb679218b58524f73118aa60098f549e462fc",
+    "image.lsb.k3.v1": "a50dd2703d102979a66ac74a30a3e877ee0b4ecad5175ed9d778bd0dcf8c3d7b",
+    "image.lsb.adaptive.v1": "ceedffaef3239c5bbbf42bc5ea549d596779f8db4a9669b39d460dc35ce8204c",
+}
+
+
+def _algo_cover() -> np.ndarray:
+    px = (np.arange(64 * 64 * 3, dtype=np.uint32).reshape(64, 64, 3) * 37 + 11) % 256
+    return px.astype(np.uint8)
+
+
+def _algo_bits() -> np.ndarray:
+    raw = np.frombuffer(hashlib.sha256(b"umbra").digest() * 40, np.uint8)
+    return np.unpackbits(raw)[:700]
+
+
+def test_feistel_permutation_v1():
+    perm = FeistelPermutation(GOLDEN_KEY, 10000).map(np.arange(8)).tolist()
+    assert perm == [4508, 9697, 2040, 5191, 1337, 7402, 1375, 1056]
+
+
+@pytest.mark.parametrize("algo_id", sorted(ALGO_STEGO_SHA256))
+def test_integer_algorithm_layouts(algo_id):
+    algo = get_algorithm(algo_id)
+    key = GOLDEN_KEY if algo.keyed else None
+    out = algo.embed_bits(_algo_cover(), _algo_bits(), key)
+    assert hashlib.sha256(out.tobytes()).hexdigest() == ALGO_STEGO_SHA256[algo_id]
+
+
+@pytest.mark.parametrize("algo_id,fixture", [("image.dct.qim.v1", "dct_qim_v1.png"),
+                                             ("image.dwt.haar.qim.v1", "haar_qim_v1.png")])
+def test_qim_golden_stego_decodes(algo_id, fixture):
+    """Float rounding may differ across BLAS builds, so QIM pins decoding of stored stego images."""
+    stego = load_image((GOLDEN_DIR / fixture).read_bytes())
+    assert np.array_equal(get_algorithm(algo_id).extract_bits(stego.pixels, 700), _algo_bits())

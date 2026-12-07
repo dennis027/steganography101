@@ -70,7 +70,7 @@ services:
     environment:
       HOME: /tmp
       NG_CLI_ANALYTICS: "false"
-    command: ["sh", "-c", "([ -d node_modules/@angular ] || npm ci --no-audit --no-fund) && npx ng serve --host 0.0.0.0 --port 4200 --allowed-hosts=frontend"]
+    command: ["sh", "-c", "([ -d node_modules/@angular ] || npm ci --no-audit --no-fund) && npx ng serve --host 0.0.0.0 --port 4200"]
     volumes: [./frontend:/app]
     networks: [edge]
 
@@ -81,6 +81,21 @@ services:
       - ./infra/nginx/security-headers.conf:/etc/nginx/snippets/security-headers.conf:ro
     ports: ["127.0.0.1:${UMBRA_HTTP_PORT:-8080}:8080"]
     depends_on: [api, frontend]
+    networks: [edge]
+
+  e2e:
+    profiles: [e2e]
+    build:
+      context: .
+      dockerfile: infra/docker/e2e.Dockerfile
+    image: umbra/e2e:dev
+    working_dir: /e2e
+    environment:
+      E2E_BASE_URL: http://nginx:8080
+      UMBRA_DEMO_PASSWORD: ${UMBRA_DEMO_PASSWORD:-Demo-Umbra-2026!}
+    volumes: [./e2e:/e2e]
+    command: ["python", "slice_test.py"]
+    depends_on: [nginx]
     networks: [edge]
 
 volumes:

@@ -19,3 +19,4 @@ backend/var/
 backend/staticfiles/
 ml/results/models/
 *.egg-info/
+e2e/artifacts/

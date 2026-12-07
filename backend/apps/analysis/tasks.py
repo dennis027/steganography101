@@ -19,3 +19,7 @@ def run_analysis(operation_id: str) -> None:
         log.exception("analysis task failed", extra={"operation_id": operation_id})
         services.fail_unexpected(operation_id)
         raise
+    finally:
+        from apps.notifications.services import operation_finished
+
+        operation_finished(operation_id)

@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.cases",
     "apps.reports",
     "apps.tools",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -199,12 +200,16 @@ CELERY_TASK_ROUTES = {
     "apps.analysis.tasks.*": {"queue": "analysis"},
     "apps.operations.tasks.*": {"queue": "media"},
     "apps.reports.tasks.*": {"queue": "analysis"},
+    "cases.reverify_evidence": {"queue": "analysis"},
     "apps.ml_registry.tasks.*": {"queue": "ml"},
 }
 # Retention sweeper (Phase 12): expired payload bytes, orphaned blobs, stale temp files.
 CELERY_BEAT_SCHEDULE = {
     "sweep-store": {"task": "media_store.sweep",
                     "schedule": float(env_int("UMBRA_SWEEP_INTERVAL_SECONDS", 3600))},
+    # Re-hash every evidence original against its registered SHA-256 (default: daily).
+    "reverify-evidence": {"task": "cases.reverify_evidence",
+                          "schedule": float(env_int("UMBRA_REVERIFY_INTERVAL_SECONDS", 86400))},
 }
 
 CACHES = {

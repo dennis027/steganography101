@@ -19,3 +19,7 @@ def run_robustness(operation_id: str) -> None:
         log.exception("robustness task failed", extra={"operation_id": operation_id})
         robustness.fail_unexpected(operation_id)
         raise
+    finally:
+        from apps.notifications.services import operation_finished
+
+        operation_finished(operation_id)

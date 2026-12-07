@@ -19,6 +19,7 @@ from apps.common.auth import user_of
 from apps.common.errors import ApiProblem
 from apps.common.permissions import IsInvestigator, roles_required
 from apps.media_store.services import download_response, read_upload
+from apps.notifications.services import notify
 from apps.operations.models import Operation
 from apps.operations.serializers import OperationSerializer
 
@@ -126,6 +127,11 @@ class MembersView(APIView):
         audit.record("case.member.set", request=request, object_type="case", object_id=case.id,
                      details={"case_number": case.case_number, "username": user.username,
                               "role": m.role_in_case})
+        if user.pk != request.user.pk:
+            notify(user, f"Added to case {case.case_number}" if created
+                   else f"Your role on {case.case_number} changed",
+                   body=f"{case.title} · role: {m.role_in_case.title()}", link=f"/cases/{case.id}",
+                   category="case")
         return Response(MemberSerializer(m).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 

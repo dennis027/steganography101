@@ -26,6 +26,7 @@ from apps.common.errors import ApiProblem
 from apps.common.permissions import IsAdmin
 
 from .models import Role, User, UserRole
+from .system import SYSTEM_USERNAME
 
 
 def admin_payload(u: User) -> dict[str, Any]:
@@ -73,7 +74,7 @@ class UsersView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request: Request) -> Response:
-        users = User.objects.prefetch_related("roles").order_by("username")
+        users = User.objects.exclude(username=SYSTEM_USERNAME).prefetch_related("roles").order_by("username")
         return Response({"results": [admin_payload(u) for u in users],
                          "roles": [{"id": r.value, "label": r.label} for r in Role]})
 
@@ -81,7 +82,8 @@ class UsersView(APIView):
         ser = UserCreateSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
-        if User.objects.filter(username__iexact=v["username"]).exists():
+        if (v["username"].lower() == SYSTEM_USERNAME
+                or User.objects.filter(username__iexact=v["username"]).exists()):
             raise ApiProblem("VALIDATION_ERROR", "Request validation failed",
                              errors={"username": ["This username is taken."]})
         user = User(username=v["username"], full_name=v["full_name"], email=v["email"])
@@ -100,7 +102,7 @@ class UserDetailView(APIView):
     permission_classes = [IsAdmin]
 
     def patch(self, request: Request, user_id: str) -> Response:
-        user = get_object_or_404(User, pk=user_id)
+        user = get_object_or_404(User.objects.exclude(username=SYSTEM_USERNAME), pk=user_id)
         ser = UserUpdateSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         v = ser.validated_data
@@ -145,7 +147,7 @@ class UserPasswordView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request: Request, user_id: str) -> Response:
-        user = get_object_or_404(User, pk=user_id)
+        user = get_object_or_404(User.objects.exclude(username=SYSTEM_USERNAME), pk=user_id)
         ser = PasswordResetSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         _validate_pw(ser.validated_data["password"], user)

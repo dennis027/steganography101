@@ -19,3 +19,7 @@ def render_report(operation_id: str) -> None:
         log.exception("report task failed", extra={"operation_id": operation_id})
         services.fail_unexpected(operation_id)
         raise
+    finally:
+        from apps.notifications.services import operation_finished
+
+        operation_finished(operation_id)

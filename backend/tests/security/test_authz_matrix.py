@@ -42,6 +42,8 @@ MATRIX = [
     ("post", "/api/v1/stego/audio/extract", _audio_body("stego"), {INV, OP}),
     ("post", "/api/v1/analysis/image", lambda: {"file": upload(png_bytes())}, {INV, OP}),
     ("post", "/api/v1/analysis/audio", _audio_body("file"), {INV, OP}),
+    ("get", "/api/v1/ml/models", None, {ADMIN, INV, OP, AUD, NONE}),
+    ("post", "/api/v1/ml/classify", lambda: {"file": upload(png_bytes())}, {INV}),
     ("get", "/api/v1/operations", None, {ADMIN, INV, OP, AUD, NONE}),
     ("get", "/api/v1/audit", None, {ADMIN, AUD}),
     ("get", "/api/v1/audit/verify", None, {ADMIN, AUD}),

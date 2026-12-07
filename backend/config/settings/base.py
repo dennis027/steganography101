@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.media_store",
     "apps.operations",
     "apps.analysis",
+    "apps.ml_registry",
 ]
 
 MIDDLEWARE = [

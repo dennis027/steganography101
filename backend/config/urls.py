@@ -10,6 +10,7 @@ api_v1 = [
     path("", include("apps.operations.urls")),
     path("", include("apps.media_store.urls")),
     path("", include("apps.analysis.urls")),
+    path("", include("apps.ml_registry.urls")),
     path("", include("apps.audit.urls")),
 ]
 

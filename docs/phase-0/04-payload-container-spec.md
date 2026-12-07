@@ -206,12 +206,19 @@ memory, which would be a denial of service against the extraction endpoint.
 
 ---
 
-## 8. Header resilience (planned for container v2, Phase 8)
+## 8. Container version 2: error-corrected (implemented in Phase 8)
 
-In v1 the header is protected by CRC only. A single flipped bit there makes
-extraction fail even if the body has ECC. Container v2 will wrap the preamble in
-a **fixed** RS code (e.g. RS(255,223) shortened) that the decoder can always
-apply without reading flags first. v1 decoders remain supported.
+v1 protects the header with a CRC only, so a single flipped bit makes extraction fail. Container v2 is used
+**only** when the operator asks for error correction. v1 remains the default, and every v1 stego file still
+decodes. The full specification is in [ecc-container-v2.md](../algorithms/ecc-container-v2.md). In short:
+
+* The **robust preamble** (240 bytes) is a fixed 56-byte core encoded with RS(80, 56) (24 parity bytes),
+  written **3 times**. The decoder takes a bitwise majority vote over the copies and then RS-decodes, with no
+  flags read beforehand.
+* The **body** (InnerPayload, or its AES-GCM ciphertext) is split into RS codewords of ≤ 255 bytes with
+  16, 32 or 64 parity bytes (`low`, `medium`, `high`). The codewords are byte-interleaved.
+* Not available with keyed-position algorithms or the stealth profile. Both need a key-independent public
+  prefix, which v2 does not provide yet.
 
 ---
 

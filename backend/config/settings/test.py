@@ -3,6 +3,8 @@ import tempfile
 
 os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-not-for-production-use-0123456789")
 os.environ.setdefault("POSTGRES_PASSWORD", "umbra")
+# Tests create and drop their own database, which needs the owner role.
+os.environ["UMBRA_DB_ROLE"] = "owner"
 
 from .base import *  # noqa: E402,F403
 from .base import REST_FRAMEWORK  # noqa: E402

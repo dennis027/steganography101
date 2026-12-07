@@ -88,6 +88,11 @@ DATABASES = {
         "CONN_MAX_AGE": 60,
     }
 }
+# Least-privilege runtime role (Phase 12): when UMBRA_DB_APP_USER is set, the application
+# connects as it. Migrations and `setup_db_roles` run with UMBRA_DB_ROLE=owner.
+if os.environ.get("UMBRA_DB_APP_USER") and os.environ.get("UMBRA_DB_ROLE", "app") != "owner":
+    DATABASES["default"]["USER"] = env("UMBRA_DB_APP_USER")
+    DATABASES["default"]["PASSWORD"] = env("UMBRA_DB_APP_PASSWORD")
 
 AUTH_USER_MODEL = "accounts.User"
 PASSWORD_HASHERS = [

@@ -10,5 +10,5 @@ class StoredFileSerializer(serializers.ModelSerializer):
         model = StoredFile
         fields = ["id", "sha256", "md5", "size_bytes", "detected_mime", "client_filename",
                   "media_kind", "media_props", "role", "parent", "created_by", "created_at",
-                  "retention_until"]
+                  "retention_until", "purged_at"]
         read_only_fields = fields

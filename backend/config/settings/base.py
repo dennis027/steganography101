@@ -194,6 +194,11 @@ CELERY_TASK_ROUTES = {
     "apps.reports.tasks.*": {"queue": "analysis"},
     "apps.ml_registry.tasks.*": {"queue": "ml"},
 }
+# Retention sweeper (Phase 12): expired payload bytes, orphaned blobs, stale temp files.
+CELERY_BEAT_SCHEDULE = {
+    "sweep-store": {"task": "media_store.sweep",
+                    "schedule": float(env_int("UMBRA_SWEEP_INTERVAL_SECONDS", 3600))},
+}
 
 CACHES = {
     "default": {

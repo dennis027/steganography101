@@ -43,6 +43,8 @@ class StoredFile(models.Model):
                                    related_name="+")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     retention_until = models.DateTimeField(null=True, blank=True)
+    # Set when the retention sweeper removed this file's bytes (the row stays as provenance).
+    purged_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]

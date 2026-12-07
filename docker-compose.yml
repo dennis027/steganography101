@@ -63,6 +63,11 @@ services:
     mem_limit: 3g
     pids_limit: 256
 
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "config", "beat", "--loglevel", "INFO", "--schedule", "/tmp/umbra/celerybeat-schedule"]
+    mem_limit: 256m
+
   frontend:
     image: node:22-alpine
     working_dir: /app

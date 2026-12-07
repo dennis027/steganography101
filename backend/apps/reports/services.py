@@ -133,7 +133,7 @@ def build_snapshot(rep: Report) -> tuple[dict[str, Any], list[tuple[EvidenceItem
     for it in items:
         try:
             now = hashlib.sha256(storage.read_bytes(it.stored_file.sha256, verify=False)).hexdigest()
-        except FileNotFoundError:
+        except storage.IntegrityError:  # blob missing
             now = ""
         checked.append((it, now))
         f = it.stored_file

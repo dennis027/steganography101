@@ -80,6 +80,9 @@ def download_response(f: StoredFile) -> HttpResponse:
     """Serve a stored file safely (NFR-SEC-04): attachment, nosniff, no inline rendering."""
     from urllib.parse import quote
 
+    if f.purged_at is not None:
+        raise ApiProblem("EXPIRED", "This file has expired",
+                         "Its retention period ended and its contents were deleted.", 410)
     data = storage.read_bytes(f.sha256, verify=True)
     is_payload = f.role == FileRole.EXTRACTED_PAYLOAD
     content_type = "application/octet-stream" if is_payload else (

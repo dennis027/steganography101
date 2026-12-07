@@ -30,6 +30,10 @@ def _root() -> Path:
     return root
 
 
+def blob_root() -> Path:
+    return _root() / "sha256"
+
+
 def blob_path(sha256: str) -> Path:
     if len(sha256) != 64 or any(ch not in "0123456789abcdef" for ch in sha256):
         raise ValueError("invalid sha256")
@@ -62,7 +66,10 @@ def put_bytes(data: bytes) -> str:
 
 
 def read_bytes(sha256: str, verify: bool = True) -> bytes:
-    data = blob_path(sha256).read_bytes()
+    try:
+        data = blob_path(sha256).read_bytes()
+    except FileNotFoundError:  # a missing blob is an integrity failure, never a crash
+        raise IntegrityError(sha256) from None
     if verify and hashlib.sha256(data).hexdigest() != sha256:
         raise IntegrityError(sha256)
     return data

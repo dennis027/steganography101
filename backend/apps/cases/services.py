@@ -130,7 +130,7 @@ def evidence_bytes(item: EvidenceItem) -> bytes:
     """Read the original and check it against the registered hash (never a silent mismatch)."""
     try:
         data = storage.read_bytes(item.stored_file.sha256, verify=True)
-    except (storage.IntegrityError, FileNotFoundError):
+    except storage.IntegrityError:
         data = None
     if data is None or item.stored_file.sha256 != item.registered_sha256:
         raise ApiProblem("INTEGRITY_MISMATCH", "Evidence failed integrity verification",
@@ -144,7 +144,7 @@ def verify(request: Any, item: EvidenceItem) -> EvidenceItem:
     try:
         data = storage.read_bytes(item.stored_file.sha256, verify=False)
         actual = hashlib.sha256(data).hexdigest()
-    except FileNotFoundError:
+    except storage.IntegrityError:  # blob missing
         actual = ""
     ok = actual == item.registered_sha256
     item.integrity_status = IntegrityStatus.VERIFIED if ok else IntegrityStatus.MISMATCH

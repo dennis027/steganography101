@@ -42,6 +42,11 @@ export class ApiService {
     return this.http.post<ExtractResponse>(`${API}/stego/${media}/extract`, form);
   }
 
+  /** Queue steganalysis; returns the QUEUED operation (202). Poll operation(id) for the result. */
+  analyze(form: FormData, media: 'image' | 'audio'): Observable<Operation> {
+    return this.http.post<Operation>(`${API}/analysis/${media}`, form);
+  }
+
   operations(params: Record<string, string> = {}, cursorUrl?: string): Observable<Page<Operation>> {
     if (cursorUrl) return this.http.get<Page<Operation>>(this.relative(cursorUrl));
     return this.http.get<Page<Operation>>(`${API}/operations`, { params: new HttpParams({ fromObject: params }) });

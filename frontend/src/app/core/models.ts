@@ -102,7 +102,8 @@ export interface AlgorithmRun {
   extract_ms: number | null;
   roundtrip_verified: boolean | null;
   error_code: string | null;
-  detectability: Record<string, unknown> | null;
+  detectability: { verdict: Verdict; statistical_verdict: Verdict; estimated_rate: number | null; rs_rate: number | null;
+    spa_rate: number | null; chi_square_p: number | null; signature: boolean } | null;
 }
 
 export interface CompareResponse {
@@ -191,4 +192,36 @@ export interface ChainVerification {
   head_hash: string;
   first_broken_seq: number | null;
   reason: string;
+}
+
+export type Verdict = 'NO_EVIDENCE' | 'WEAK' | 'MODERATE' | 'STRONG' | 'INCONCLUSIVE';
+
+export interface ChannelAnalysis {
+  channel: string;
+  chi_square: { statistic: number; dof: number; p_value: number; curve: [number, number][];
+    sequential_fraction: number; applicable: boolean };
+  smooth_fraction: number;
+  rates_applicable: boolean;
+  rs: { rate: number | null; raw: number | null; rm: number; sm: number; r_neg_m: number; s_neg_m: number;
+    groups: number; saturated: boolean };
+  spa: { rate: number | null; raw: number | null; pairs: number };
+  pair_imbalance: number;
+  lsb_ones: number;
+  histogram: number[];
+  histogram_start: number;
+}
+
+export interface AnalysisReport {
+  media: 'image' | 'audio';
+  verdict: Verdict;
+  estimated_rate: number | null;
+  reasons: string[];
+  signature: { algorithm: string; format: string; [k: string]: unknown } | null;
+  overall: ChannelAnalysis;
+  channels: ChannelAnalysis[];
+  properties: Record<string, unknown>;
+  limitations: string[];
+  warnings: string[];
+  file?: { id: string; sha256: string; filename: string };
+  artefacts?: { lsb_plane?: string };
 }

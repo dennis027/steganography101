@@ -26,6 +26,8 @@ def test_compare_without_password_skips_keyed():
             assert r.roundtrip_verified is True
             assert r.embed_ms is not None and r.extract_ms is not None
             assert r.detectability is not None and r.detectability["signature"] is True
+            assert r.detectability["statistical_verdict"] in (
+                "NO_EVIDENCE", "WEAK", "MODERATE", "STRONG", "INCONCLUSIVE")
     # Distortion ordering that theory predicts at the same payload.
     assert by["image.lsb.sequential.v1"].quality.mse < by["image.lsb.k3.v1"].quality.mse * 4
 

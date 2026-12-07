@@ -37,6 +37,8 @@ export const routes: Routes = [
         loadComponent: () => import('./features/stego-image/compare').then((m) => m.Compare) },
       { path: 'stego/extract', canActivate: [roleGuard('OPERATOR', 'INVESTIGATOR')],
         loadComponent: () => import('./features/stego-image/extract').then((m) => m.Extract) },
+      { path: 'analysis', canActivate: [roleGuard('INVESTIGATOR', 'OPERATOR')],
+        loadComponent: () => import('./features/analysis/analysis').then((m) => m.Analysis) },
       { path: 'operations', loadComponent: () => import('./features/operations/operations').then((m) => m.Operations) },
       { path: 'operations/:id', loadComponent: () => import('./features/operations/operations').then((m) => m.OperationDetail) },
       { path: 'audit', canActivate: [roleGuard('AUDITOR', 'ADMIN')],

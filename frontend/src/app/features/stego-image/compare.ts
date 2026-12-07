@@ -3,12 +3,13 @@ import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
-import { AlgorithmInfo, AlgorithmRun, CompareResponse, Problem } from '../../core/models';
+import { AlgorithmInfo, AlgorithmRun, CompareResponse, Problem, Verdict } from '../../core/models';
 import { toProblem } from '../../core/problem';
 import { Dropzone } from '../../shared/dropzone';
 import { ProblemAlert } from '../../shared/problem-alert';
 import { bytes } from '../../shared/format';
 import { STATUS_LABELS, barPct, bestOf } from './compare-util';
+import { VERDICT_UI, pct } from '../analysis/analysis-util';
 
 @Component({
   selector: 'app-compare',
@@ -96,7 +97,14 @@ import { STATUS_LABELS, barPct, bestOf } from './compare-util';
                   <td class="mono">{{ x.quality ? '±' + x.quality.max_abs_change : '–' }}</td>
                   <td class="mono">{{ x.embed_ms === null ? '–' : (x.embed_ms | number:'1.0-0') + ' ms' }}</td>
                   <td class="mono">{{ x.extract_ms === null ? '–' : (x.extract_ms | number:'1.0-0') + ' ms' }}</td>
-                  <td><span class="badge planned" title="Steganalysis is Phase 6">Planned</span></td>
+                  <td class="nowrap">
+                    @if (x.detectability; as d) {
+                      <span class="badge" [class]="verdictUi(d.statistical_verdict).cls"
+                            title="Statistical verdict, ignoring the marked header">{{ verdictUi(d.statistical_verdict).short }}</span>
+                      <div class="muted small mono">RS {{ pct(d.rs_rate) }} · SPA {{ pct(d.spa_rate) }}</div>
+                      @if (d.signature) { <div class="muted small">+ header</div> }
+                    } @else { <span class="muted">–</span> }
+                  </td>
                 </tr>
               }
             </tbody>
@@ -104,8 +112,9 @@ import { STATUS_LABELS, barPct, bestOf } from './compare-util';
         </div>
         <p id="cmp-note" class="muted small">
           Bars are scaled to the largest value in this run. Higher PSNR and SSIM mean less distortion, which is not
-          the same as being undetectable. Detectability scores (chi-square, RS, SPA) are added with steganalysis in
-          Phase 6. Timings include key derivation when a password is set.</p>
+          the same as being undetectable. Detectability is what the statistical detectors (chi-square, RS, SPA) report on
+          each output from the signal alone. A marked-profile output also carries a findable header, which the
+          Steganalysis page reports as a strong signature; the stealth profile has none. Timings include key derivation when a password is set.</p>
       </div>
 
       @if (previewEntries().length) {
@@ -170,6 +179,8 @@ export class Compare implements OnDestroy {
       .map((x) => ({ id: x.algorithm, name: x.name, uri: r.previews[x.algorithm] }));
   });
   protected readonly fmt = bytes;
+  protected readonly pct = pct;
+  protected verdictUi(v: Verdict) { return VERDICT_UI[v]; }
 
   constructor() {
     this.api.algorithms().subscribe((r) => {

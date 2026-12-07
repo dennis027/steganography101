@@ -114,11 +114,17 @@ def _execute(run: AlgorithmRun, cover: pipeline.CarrierMedia, payload: pipeline.
 
 
 def _detectability(stego: Any) -> dict[str, Any]:
-    from .analysis.report import analyze
+    from .analysis.report import analyze, verdict_from
 
     rep = analyze(stego)
     o = rep.overall
-    return {"verdict": rep.verdict, "estimated_rate": rep.estimated_rate,
+    # The statistical verdict ignores the marked header, so algorithms can be compared on
+    # what a detector sees in the signal itself (the stealth profile has no header).
+    statistical, _ = verdict_from(o.rs.rate, o.spa.rate, o.chi_square.p_value, None,
+                                  rates_applicable=o.rates_applicable,
+                                  chi_applicable=o.chi_square.applicable)
+    return {"verdict": rep.verdict, "statistical_verdict": statistical,
+            "estimated_rate": rep.estimated_rate,
             "rs_rate": o.rs.rate if o.rates_applicable else None,
             "spa_rate": o.spa.rate if o.rates_applicable else None,
             "chi_square_p": o.chi_square.p_value if o.chi_square.applicable else None,

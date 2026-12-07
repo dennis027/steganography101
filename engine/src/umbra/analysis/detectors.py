@@ -76,13 +76,14 @@ def chi_square_attack(seq: Seq, steps: int = 50) -> ChiSquareResult:
             continue
         _, _, pi = _chi_square(flat[:n], offset)
         curve.append((round(frac, 4), round(pi, 6)))
-    # Longest contiguous prefix whose pair counts look equalised.
+    # Longest prefix that looks equalised: ends on p > 0.95 with ≥ 90 % of its points above
+    # 0.95 (tolerates single dips from small early prefixes).
     seq_frac = 0.0
-    for frac, pi in curve:
-        if pi > 0.95:
+    hits = 0
+    for i, (frac, pi) in enumerate(curve, 1):
+        hits += pi > 0.95
+        if pi > 0.95 and hits >= 0.9 * i:
             seq_frac = frac
-        else:
-            break
     return ChiSquareResult(round(stat, 4), dof, round(p, 6), curve, seq_frac, applicable)
 
 

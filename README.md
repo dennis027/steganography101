@@ -16,7 +16,7 @@ evidence and reports.
 | 3.5 | Vertical slice: auth, roles, audit chain, API, web UI, E2E | ✅ [report](docs/phases/phase-3.5.md) |
 | 4 | Keyed/matching/k-bit/adaptive LSB, DCT & DWT QIM, comparison dashboard | ✅ [report](docs/phases/phase-4.md) |
 | 5 | Audio (WAV) steganography, media-neutral pipeline | ✅ [report](docs/phases/phase-5.md) |
-| 6 | Statistical steganalysis (chi-square, RS, SPA) | Planned |
+| 6 | Statistical steganalysis (chi-square, RS, SPA), async analysis jobs, detectability | ✅ [report](docs/phases/phase-6.md) |
 | 7 | ML steganalysis | Planned |
 | 8 | Error correction, container v2, robustness matrix | Planned |
 | 10 | Cases, evidence, chain of custody, reports | Planned |
@@ -33,7 +33,7 @@ docker compose exec -e UMBRA_DEMO_PASSWORD='choose-one' api python manage.py see
 ```
 Tests: `make test-engine`, `make test-backend`, `docker compose exec frontend npx ng test --watch=false`,
 `docker compose --profile e2e run --rm e2e` (Phase 3.5 flow) and
-`docker compose --profile e2e run --rm e2e python phase4_test.py` (and `phase5_test.py`).
+`docker compose --profile e2e run --rm e2e python phase4_test.py` (and `phase5_test.py`, `phase6_test.py`).
 
 The engine also works standalone: `pip install -e engine && umbra --help` (PNG/BMP and WAV covers)
 (`algorithms`, `capacity`, `embed`, `extract`, `compare`).

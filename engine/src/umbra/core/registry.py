@@ -22,6 +22,7 @@ def _ensure_loaded() -> None:
     # Importing the packages registers their algorithms.
     from ..audio import algorithms as _audio  # noqa: F401
     from ..image import algorithms as _image  # noqa: F401
+    from ..video import algorithms as _video  # noqa: F401
 
 
 def get_algorithm(algorithm_id: str, media: str | None = None) -> CarrierAlgorithm:

@@ -225,3 +225,28 @@ export interface AnalysisReport {
   file?: { id: string; sha256: string; filename: string };
   artefacts?: { lsb_plane?: string };
 }
+
+export interface ModelMetrics {
+  held_out_samples: number; auc: number; accuracy: number; false_positive_rate: number;
+  true_positive_rate: number; brier_score: number; threshold_selection: string;
+  per_algorithm: Record<string, { n: number; detection_rate: number; mean_probability: number;
+    by_rate: Record<string, { n: number; detection_rate: number }> }>;
+  calibration: { bin: string; n: number; mean_predicted: number; observed_stego: number }[];
+}
+
+export interface ModelCard {
+  model_id: string; sha256: string; threshold: number; n_features: number; n_trees: number;
+  kind: string; feature_set: string; calibration: string; intended_use: string;
+  limitations: string[]; metrics: ModelMetrics;
+  training: { dataset: string; covers: number; samples: number; train_samples: number; split: string;
+    rates: string; algorithms: string[]; min_side: number; max_side: number };
+}
+
+export interface Classification {
+  model_id: string; model_sha256: string; probability: number; threshold: number;
+  label: 'above threshold' | 'below threshold';
+  contributions: Record<string, number>;
+  top_features: { feature: string; contribution: number }[];
+  warnings: string[]; limitations: string[];
+  file?: { id: string; sha256: string; filename: string };
+}

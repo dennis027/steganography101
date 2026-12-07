@@ -3,7 +3,8 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import { Subscription, switchMap, takeWhile, timer } from 'rxjs';
+import { Subscription } from 'rxjs';
+import { POLL_LIMIT, pollOperation } from '../../core/poll';
 import { ApiService } from '../../core/api.service';
 import { AnalysisReport, ChannelAnalysis, Operation, Problem } from '../../core/models';
 import { toProblem } from '../../core/problem';
@@ -11,9 +12,6 @@ import { HistogramChart, LineChart } from '../../shared/charts';
 import { Dropzone } from '../../shared/dropzone';
 import { ProblemAlert } from '../../shared/problem-alert';
 import { VERDICT_UI, pct, sniffMedia } from './analysis-util';
-
-const POLL_MS = 800;
-const POLL_LIMIT = 225; // ≈3 minutes
 
 @Component({
   selector: 'app-analysis',
@@ -215,12 +213,9 @@ export class Analysis {
 
   private track(id: string): void {
     let n = 0;
-    this.poll = timer(0, POLL_MS).pipe(
-      switchMap(() => this.api.operation(id)),
-      takeWhile((o) => (o.status === 'QUEUED' || o.status === 'RUNNING') && ++n < POLL_LIMIT, true),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
+    this.poll = pollOperation(this.api, id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (o) => {
+        n++;
         this.op.set(o);
         if (o.status === 'SUCCEEDED') this.done(o);
         else if (o.status === 'FAILED' || o.status === 'CANCELLED') {

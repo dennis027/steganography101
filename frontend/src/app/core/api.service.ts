@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AlgorithmInfo, AuditEntry, ChainVerification, CompareResponse, EmbedResponse, ExtractResponse, Operation, Page, User,
+  AlgorithmInfo, AuditEntry, ModelCard, ChainVerification, CompareResponse, EmbedResponse, ExtractResponse, Operation, Page, User,
 } from './models';
 
 const API = '/api/v1';
@@ -45,6 +45,14 @@ export class ApiService {
   /** Queue steganalysis; returns the QUEUED operation (202). Poll operation(id) for the result. */
   analyze(form: FormData, media: 'image' | 'audio'): Observable<Operation> {
     return this.http.post<Operation>(`${API}/analysis/${media}`, form);
+  }
+
+  mlModels(): Observable<{ default: string; models: ModelCard[] }> {
+    return this.http.get<{ default: string; models: ModelCard[] }>(`${API}/ml/models`);
+  }
+  /** Queue ML classification; returns the QUEUED operation (202). */
+  classify(form: FormData): Observable<Operation> {
+    return this.http.post<Operation>(`${API}/ml/classify`, form);
   }
 
   operations(params: Record<string, string> = {}, cursorUrl?: string): Observable<Page<Operation>> {

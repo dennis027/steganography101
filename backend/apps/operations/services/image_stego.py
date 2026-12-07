@@ -226,3 +226,79 @@ def _limits():  # type: ignore[no-untyped-def]
     from umbra.core.container import DecoderLimits
 
     return DecoderLimits(max_payload_bytes=settings.UMBRA_MAX_PAYLOAD_BYTES)
+
+
+# --------------------------------------------------------------------------- comparison
+PREVIEW_MAX_SIDE = 320
+DIFF_AMPLIFY = 64
+
+
+def _diff_preview(cover: LoadedImage, stego: LoadedImage) -> str:
+    """Amplified |cover − stego| map, max-pooled so sparse changes stay visible, as a data URI."""
+    import base64
+    import math
+
+    import numpy as np
+
+    from umbra.metrics.image import difference_map
+
+    d = difference_map(cover.pixels, stego.pixels, amplify=DIFF_AMPLIFY)
+    f = max(1, math.ceil(max(d.shape) / PREVIEW_MAX_SIDE))
+    if f > 1:
+        h, w = math.ceil(d.shape[0] / f) * f, math.ceil(d.shape[1] / f) * f
+        d = np.pad(d, ((0, h - d.shape[0]), (0, w - d.shape[1])))
+        d = d.reshape(h // f, f, w // f, f).max(axis=(1, 3))
+    png = save_png(LoadedImage(d[:, :, None].astype(np.uint8), None, "PNG", "L"))
+    return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+
+
+def compare(
+    request: Any,
+    cover: CoverUpload,
+    algorithm_ids: list[str] | None,
+    *,
+    text: str | None,
+    payload_data: bytes | None,
+    payload_filename: str | None,
+    password: str | None,
+) -> dict[str, Any]:
+    from umbra.benchmark import compare_algorithms
+
+    user = request.user
+    try:
+        img = load_image(cover.data, max_pixels=settings.UMBRA_MAX_COMPARE_IMAGE_PIXELS)
+    except UmbraError as exc:
+        raise engine_problem(exc) from None
+    if text is not None:
+        payload = pipeline.Payload.from_text(text)
+    else:
+        assert payload_data is not None
+        payload = pipeline.Payload.from_file(payload_data, payload_filename)
+    encrypted = bool(password)
+    op = _start(OperationKind.COMPARE, user, "",
+                {"algorithms": algorithm_ids or "all",
+                 "content_type": payload.content_type.name}, encrypted=encrypted)
+    try:
+        pipeline.validate_payload(payload, max_bytes=settings.UMBRA_MAX_PAYLOAD_BYTES)
+        runs = compare_algorithms(img, payload, algorithm_ids, password=password,
+                                  keep_stego=True)
+    except UmbraError as exc:
+        raise _fail(op, exc, request, "stego.compare") from None
+    finally:
+        password = None  # noqa: F841
+
+    results = [r.to_dict() for r in runs]
+    previews = {r.algorithm: _diff_preview(img, r.stego) for r in runs if r.stego is not None}
+    with transaction.atomic():
+        cover_file = media.store(cover.data, role=FileRole.ORIGINAL_UPLOAD, user=user,
+                                 client_filename=cover.filename, media_props=_image_props(img))
+        OperationFile.objects.create(operation=op, stored_file=cover_file, use=FileUse.COVER)
+        summary = {"payload_bytes": len(payload.data), "image": _image_props(img),
+                   "cover_file_id": str(cover_file.id), "runs": results}
+        _succeed(op, summary)
+    audit.record("stego.compare", request=request, object_type="operation", object_id=op.id,
+                 details={"algorithms": [r.algorithm for r in runs],
+                          "encrypted": encrypted,
+                          "payload_bytes": len(payload.data), "cover_sha256": cover_file.sha256,
+                          "count": sum(1 for r in runs if r.status == "ok")})
+    return {"operation_id": str(op.id), **summary, "previews": previews}

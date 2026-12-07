@@ -11,6 +11,10 @@ def _algorithm_choices() -> list[str]:
     return [a.id for a in list_algorithms()]
 
 
+def _keyed(algorithm_id: str | None) -> bool:
+    return any(a.id == algorithm_id and a.keyed for a in list_algorithms())
+
+
 class AlgorithmField(serializers.ChoiceField):
     def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
         super().__init__(choices=_algorithm_choices(), **kwargs)
@@ -44,6 +48,28 @@ class EmbedRequestSerializer(serializers.Serializer):
             raise serializers.ValidationError("Provide exactly one of 'text' or 'payload_file'.")
         if attrs["profile"] == "stealth" and not attrs.get("password"):
             raise serializers.ValidationError({"password": "The stealth profile requires a password."})
+        if _keyed(attrs["algorithm"]) and not attrs.get("password"):
+            raise serializers.ValidationError(
+                {"password": "This algorithm derives its embedding positions from a password."})
+        return attrs
+
+
+class CompareRequestSerializer(serializers.Serializer):
+    cover = serializers.FileField()
+    algorithms = serializers.ListField(child=AlgorithmField(), required=False, allow_empty=True,
+                                       max_length=32)
+    text = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False,
+                                 max_length=262_144)
+    payload_file = serializers.FileField(required=False)
+    password = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False,
+                                     max_length=1024, write_only=True)
+
+    def validate(self, attrs):  # type: ignore[no-untyped-def]
+        if ("text" in attrs) == (attrs.get("payload_file") is not None):
+            raise serializers.ValidationError("Provide exactly one of 'text' or 'payload_file'.")
+        algos = attrs.get("algorithms") or []
+        if len(set(algos)) != len(algos):
+            raise serializers.ValidationError({"algorithms": "Duplicate algorithm."})
         return attrs
 
 

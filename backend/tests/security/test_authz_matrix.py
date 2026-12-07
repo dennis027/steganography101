@@ -27,6 +27,7 @@ MATRIX = [
     ("post", "/api/v1/stego/image/capacity", _capacity_body, {INV, OP}),
     ("post", "/api/v1/stego/image/embed", _embed_body, {OP}),
     ("post", "/api/v1/stego/image/extract", _extract_body, {INV, OP}),
+    ("post", "/api/v1/stego/image/compare", _embed_body, {OP}),
     ("get", "/api/v1/operations", None, {ADMIN, INV, OP, AUD, NONE}),
     ("get", "/api/v1/audit", None, {ADMIN, AUD}),
     ("get", "/api/v1/audit/verify", None, {ADMIN, AUD}),

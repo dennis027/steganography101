@@ -19,6 +19,7 @@ from umbra.image.algorithms import list_algorithms
 from .models import Operation
 from .serializers import (
     CapacityRequestSerializer,
+    CompareRequestSerializer,
     EmbedRequestSerializer,
     ExtractRequestSerializer,
     OperationSerializer,
@@ -26,7 +27,18 @@ from .serializers import (
 from .services import image_stego
 from .services.image_stego import CoverUpload
 
-PLANNED_ALGORITHMS: list[dict] = []  # extended as phases land; UI shows these as "Planned"
+# Not yet implemented: listed so the UI can label them "Planned" (never selectable).
+PLANNED_ALGORITHMS: list[dict] = [
+    {"id": "audio.wav.lsb.v1", "name": "WAV sample LSB", "media": "audio", "domain": "time",
+     "status": "planned", "phase": 5,
+     "summary": "LSB embedding in 16-bit PCM WAV samples."},
+    {"id": "image.ecc.rs.v2", "name": "Reed–Solomon protected embedding", "media": "image",
+     "domain": "any", "status": "planned", "phase": 8,
+     "summary": "Container v2 with error correction for robustness to mild processing."},
+    {"id": "video.frame.lsb.v1", "name": "Lossless video frame LSB", "media": "video",
+     "domain": "spatial", "status": "planned", "phase": 9,
+     "summary": "Frame-level embedding in lossless (FFV1) video."},
+]
 
 
 class AlgorithmsView(APIView):
@@ -136,3 +148,30 @@ class OperationDetailView(generics.RetrieveAPIView):
 
     def get_queryset(self) -> QuerySet[Operation]:
         return visible_operations(self.request.user)
+
+
+@method_decorator(sensitive_post_parameters("password"), name="dispatch")
+class CompareView(APIView):
+    """Embed one payload with several algorithms and report verified quality (synchronous)."""
+
+    permission_classes = [IsOperator]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "stego"
+
+    def post(self, request: Request) -> Response:
+        from django.conf import settings
+
+        ser = CompareRequestSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        payload_data = None
+        payload_name = None
+        if d.get("payload_file") is not None:
+            payload_data = read_upload(d["payload_file"],
+                                       settings.UMBRA_MAX_COMPARE_PAYLOAD_BYTES, "payload_file")
+            payload_name = d["payload_file"].name
+        out = image_stego.compare(
+            request, _cover(d["cover"], "cover"), d.get("algorithms") or None,
+            text=d.get("text"), payload_data=payload_data, payload_filename=payload_name,
+            password=d.get("password") or None)
+        return Response(out)

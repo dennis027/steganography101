@@ -349,3 +349,8 @@ export interface TextEmbedResult { operation_id: string; stego_text: string; hid
   payload_bytes: number; payload_sha256: string; visible_chars: number }
 export interface TextExtractResult { operation_id: string; message: string | null; is_text: boolean; encrypted: boolean;
   integrity_verified: boolean; payload_sha256: string; payload_bytes: number }
+
+export interface AppNotification {
+  id: string; level: 'info' | 'success' | 'warning' | 'critical'; category: string; title: string; body: string;
+  link: string; created_at: string; read_at: string | null;
+}

@@ -7,6 +7,7 @@ import { AuthService } from '../core/auth.service';
 import { MODULES, ModuleDef } from '../core/modules';
 import { ThemeService } from '../core/theme.service';
 import { Icon } from '../shared/icon';
+import { NotificationBell } from './notification-bell';
 
 const COLLAPSED_KEY = 'umbra.sidebar.collapsed';
 const GROUPS: ModuleDef['group'][] = ['Overview', 'Steganography', 'Analysis', 'Forensics', 'Administration'];
@@ -15,7 +16,7 @@ const PARENT: Record<string, string> = { evidence: 'cases' };
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, FormsModule, Icon, NotificationBell],
   template: `
     <div class="shell" [class.collapsed]="collapsed()">
       <aside class="side">
@@ -55,6 +56,7 @@ const PARENT: Record<string, string> = { evidence: 'cases' };
             <kbd>Ctrl K</kbd>
           </button>
           <span class="spacer"></span>
+          <app-notification-bell />
           <button class="btn icon" type="button" (click)="theme.toggle()"
                   [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
                   [attr.title]="theme.theme() === 'dark' ? 'Light theme' : 'Dark theme'">

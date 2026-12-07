@@ -36,6 +36,13 @@ const PATHS: Record<string, string> = {
   check: 'M5 12l5 5 9-10',
   menu: 'M4 7h16M4 12h16M4 17h16',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
+  key: 'M8 15a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM11.5 12.5L20 4M17 7l2 2M15 9l1.5 1.5',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6',
+  layers: 'M12 4l9 4.5-9 4.5-9-4.5zM3 12.5l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5',
+  type: 'M5 6V4h14v2M12 4v16M9 20h6',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  refresh: 'M20 11a8 8 0 0 0-14.3-4.6M4 4v4h4M4 13a8 8 0 0 0 14.3 4.6M20 20v-4h-4',
 };
 
 @Component({

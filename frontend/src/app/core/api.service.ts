@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
   CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
-  TextEmbedResult, TextExtractResult } from './models';
+  TextEmbedResult, TextExtractResult, AppNotification } from './models';
 
 const API = '/api/v1';
 
@@ -78,6 +78,17 @@ export class ApiService {
   }
   downloadUrl(id: string): string {
     return `${API}/files/${id}/download`;
+  }
+
+  // ---- Notifications ----
+  notifications(): Observable<{ unread: number; results: AppNotification[] }> {
+    return this.http.get<{ unread: number; results: AppNotification[] }>(`${API}/notifications`);
+  }
+  markNotificationRead(id: string): Observable<AppNotification> {
+    return this.http.post<AppNotification>(`${API}/notifications/${id}/read`, {});
+  }
+  markAllNotificationsRead(): Observable<{ marked: number }> {
+    return this.http.post<{ marked: number }>(`${API}/notifications/read-all`, {});
   }
 
   // ---- Forensic toolkit & text steganography ----

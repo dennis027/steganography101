@@ -34,7 +34,7 @@ export const MODULES: ModuleDef[] = [
   { path: 'stego/video/extract', label: 'Video Extraction', group: 'Steganography', status: 'available', phase: '9',
     roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Recover and verify payloads hidden in FFV1 video.', icon: 'video-extract' },
   { path: 'stego/text', label: 'Text Steganography', group: 'Steganography', status: 'available', phase: 'F',
-    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Hide an encrypted message in ordinary text as invisible zero-width characters, or reveal one.', icon: 'file' },
+    roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Hide an encrypted message in ordinary text as invisible zero-width characters, or reveal one.', icon: 'type' },
   { path: 'tools', label: 'Forensic Tools', group: 'Analysis', status: 'available', phase: 'F',
     roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Metadata inspector and scrubber, ELA, bit planes, hidden-data carving, image diff and hashes.', icon: 'search' },
   { path: 'analysis', label: 'Steganalysis', group: 'Analysis', status: 'available', phase: '6',

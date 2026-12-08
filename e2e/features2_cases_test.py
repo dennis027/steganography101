@@ -27,6 +27,8 @@ def main() -> None:
     tag = secrets.token_hex(3)
     evidence = OUT / f"f2-seized-{tag}.png"
     write_png(evidence, False)
+    # Unique bytes per run, so earlier runs' hash sets do not also match this file.
+    evidence.write_bytes(evidence.read_bytes() + f"run-{tag}".encode())
     sha = hashlib.sha256(evidence.read_bytes()).hexdigest()
     with sync_playwright() as pw:
         browser = pw.chromium.launch()

@@ -7,7 +7,7 @@ import {
   TextEmbedResult, TextExtractResult, AppNotification, SearchHit,
   UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo, BatchScan, EmbedPreset,
   HashSet, HashImportResult, HashEntryRow, EvidenceHashMatch, HashMatch,
-  CaseTask, CaseComment, PersonRef, TimelineEvent, SignInActivity } from './models';
+  CaseTask, CaseComment, PersonRef, TimelineEvent, SignInActivity, HealthReport } from './models';
 
 const API = '/api/v1';
 
@@ -87,6 +87,9 @@ export class ApiService {
   }
 
   /** CSV exports (`/operations/export.csv`, `/audit/export.csv`, `/cases/{id}/evidence.csv`). */
+  health(): Observable<HealthReport> {
+    return this.http.get<HealthReport>(`${API}/admin/health`);
+  }
   signIns(): Observable<SignInActivity> {
     return this.http.get<SignInActivity>(`${API}/auth/signins`);
   }

@@ -71,6 +71,8 @@ export const routes: Routes = [
       { path: 'operations/:id', loadComponent: () => import('./features/operations/operations').then((m) => m.OperationDetail) },
       { path: 'audit', canActivate: [roleGuard('AUDITOR', 'ADMIN')],
         loadComponent: () => import('./features/audit/audit').then((m) => m.Audit) },
+      { path: 'health', canActivate: [roleGuard('ADMIN')],
+        loadComponent: () => import('./features/health/health').then((m) => m.Health) },
       { path: 'settings', canActivate: [roleGuard('ADMIN')],
         loadComponent: () => import('./features/settings/settings').then((m) => m.Settings) },
       { path: 'forbidden', component: Forbidden },

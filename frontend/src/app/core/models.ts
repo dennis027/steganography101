@@ -381,6 +381,11 @@ export interface LoginDeviceInfo { id: number; label: string; network: string; l
   last_seen_at: string; sign_ins: number }
 export interface SignInActivity { history: SignInRecord[]; devices: LoginDeviceInfo[]; locked_until: string | null;
   failed_login_count: number }
+export type HealthState = 'ok' | 'warn' | 'error';
+export interface HealthCheck { name: string; label: string; status: HealthState; summary: string; latency_ms: number;
+  details: Record<string, any> }
+export interface HealthReport { status: HealthState; checked_at: string; checks: HealthCheck[];
+  versions: { python: string; django: string; engine: string } }
 export type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE';
 export type TaskPriority = 'LOW' | 'NORMAL' | 'HIGH';
 export interface PersonRef { username: string; display_name: string }

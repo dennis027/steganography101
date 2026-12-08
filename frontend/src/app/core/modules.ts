@@ -55,6 +55,8 @@ export const MODULES: ModuleDef[] = [
     roles: 'any', description: 'Every embed/extract operation with hashes and outcomes.', icon: 'history' },
   { path: 'audit', label: 'Audit Log', group: 'Administration', status: 'available', phase: '3.5',
     roles: ['AUDITOR', 'ADMIN'], description: 'Hash-chained, append-only activity log.', icon: 'audit' },
+  { path: 'health', label: 'System Health', group: 'Administration', status: 'available', phase: 'F2',
+    roles: ['ADMIN'], description: 'Live status of the database, queues, workers, scheduled jobs, storage and security posture.', icon: 'pulse' },
   { path: 'settings', label: 'System Settings', group: 'Administration', status: 'available', phase: '11',
     roles: ['ADMIN'], description: 'User accounts and roles, and the resource limits in force.', icon: 'settings' },
 ];

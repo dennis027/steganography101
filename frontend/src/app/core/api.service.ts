@@ -5,7 +5,7 @@ import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
   CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
   TextEmbedResult, TextExtractResult, AppNotification, SearchHit,
-  UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo, BatchScan } from './models';
+  UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo, BatchScan, EmbedPreset } from './models';
 
 const API = '/api/v1';
 
@@ -107,6 +107,16 @@ export class ApiService {
   }
   startBatch(id: string): Observable<BatchScan> {
     return this.http.post<BatchScan>(`${API}/analysis/batch/${id}/start`, {});
+  }
+
+  presets(media: string): Observable<{ results: EmbedPreset[] }> {
+    return this.http.get<{ results: EmbedPreset[] }>(`${API}/presets`, { params: { media } });
+  }
+  savePreset(body: Omit<EmbedPreset, 'id' | 'created_at'>): Observable<EmbedPreset> {
+    return this.http.post<EmbedPreset>(`${API}/presets`, body);
+  }
+  deletePreset(id: string): Observable<void> {
+    return this.http.delete<void>(`${API}/presets/${id}`);
   }
 
   // ---- My account ----

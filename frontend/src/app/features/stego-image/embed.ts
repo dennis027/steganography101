@@ -4,8 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription, debounceTime, Subject, switchMap, catchError, of } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { AlgorithmInfo, CapacityReport, EmbedResponse, Problem } from '../../core/models';
-import { toProblem } from '../../core/problem';
+import { AlgorithmInfo, CapacityReport, EmbedPreset, EmbedResponse, Problem } from '../../core/models';
+import { problemMessages, toProblem } from '../../core/problem';
 import { CapacityMeter } from '../../shared/capacity-meter';
 import { CompareSlider } from '../../shared/compare-slider';
 import { PasswordTools } from '../../shared/password-tools';
@@ -71,7 +71,27 @@ type Mode = 'text' | 'file';
         </div>
 
         <div class="panel">
-          <h3>3 · Protection</h3>
+          <div class="panel-header"><h3>3 · Protection</h3>
+            <div class="row presets">
+              <select aria-label="Apply a saved preset" [value]="''" (change)="applyPreset($any($event.target).value); $any($event.target).value = ''"
+                      data-testid="preset-select">
+                <option value="">{{ presets().length ? 'Apply preset…' : 'No saved presets' }}</option>
+                @for (p of presets(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
+              </select>
+              @if (savingPreset()) {
+                <input type="text" [value]="presetName()" (input)="presetName.set($any($event.target).value)" maxlength="60"
+                       placeholder="Preset name" aria-label="Preset name" (keydown.enter)="$event.preventDefault(); savePreset()" />
+                <button type="button" class="btn sm" (click)="savePreset()" [disabled]="!presetName().trim()">Save</button>
+                <button type="button" class="btn ghost sm" (click)="savingPreset.set(false)">Cancel</button>
+              } @else {
+                <button type="button" class="btn ghost sm" (click)="savingPreset.set(true)" data-testid="preset-save">Save as preset</button>
+                @if (activePreset(); as ap) {
+                  <button type="button" class="btn ghost sm" (click)="deletePreset(ap)" [attr.aria-label]="'Delete preset ' + ap.name">Delete “{{ ap.name }}”</button>
+                }
+              }
+            </div>
+          </div>
+          @if (presetNote()) { <div class="muted small" role="status">{{ presetNote() }}</div> }
           <div class="grid-2">
             <label class="field">Algorithm
               <select [ngModel]="algorithm()" (ngModelChange)="algorithm.set($event)" name="algorithm">
@@ -212,6 +232,8 @@ type Mode = 'text' | 'file';
     </div>
   `,
   styles: `
+    .presets { gap: 8px; } .presets select { width: auto; min-width: 170px; } .presets input { width: 160px; }
+    .sm { padding: 5px 10px; font-size: 12.5px; }
     .player { width: 100%; margin: 12px 0 8px; display: block; }
     .preview { margin-top: 12px; max-width: 100%; max-height: 260px; border-radius: var(--radius); border: 1px solid var(--line); }
     .top { margin-top: 12px; display: block; }
@@ -242,6 +264,11 @@ export class Embed implements OnDestroy {
   protected readonly profile = signal<'marked' | 'stealth'>('marked');
   protected readonly compress = signal(true);
   protected readonly ecc = signal<'none' | 'low' | 'medium' | 'high'>('none');
+  protected readonly presets = signal<EmbedPreset[]>([]);
+  protected readonly activePreset = signal<EmbedPreset | null>(null);
+  protected readonly savingPreset = signal(false);
+  protected readonly presetName = signal('');
+  protected readonly presetNote = signal('');
 
   protected readonly capacity = signal<CapacityReport | null>(null);
   /** Server-probed cover properties (video has no in-browser preview). */
@@ -281,6 +308,7 @@ export class Embed implements OnDestroy {
   private readonly sub: Subscription;
 
   constructor() {
+    this.loadPresets();
     this.api.algorithms().subscribe({
       next: (r) => this.algorithms.set(r.algorithms.filter((a) => a.media === this.media)),
     });
@@ -363,6 +391,46 @@ export class Embed implements OnDestroy {
 
   private revoke(url: string | null): void {
     if (url) URL.revokeObjectURL(url);
+  }
+
+  private loadPresets(): void {
+    this.api.presets(this.media).subscribe({ next: (r) => this.presets.set(r.results), error: () => this.presets.set([]) });
+  }
+
+  protected applyPreset(id: string): void {
+    const p = this.presets().find((x) => x.id === id);
+    if (!p) return;
+    this.algorithm.set(p.algorithm_id);
+    this.profile.set(p.profile);
+    this.encrypt.set(p.encrypt);
+    this.compress.set(p.compress);
+    this.ecc.set(p.ecc);
+    this.activePreset.set(p);
+    this.presetNote.set(`Applied “${p.name}”. Passwords are never saved in presets.`);
+    this.capacityTrigger.next();
+  }
+
+  protected savePreset(): void {
+    const name = this.presetName().trim();
+    this.api.savePreset({ name, media: this.media as EmbedPreset['media'], algorithm_id: this.algorithm(),
+      profile: this.profile(), encrypt: this.encrypt(), compress: this.compress(), ecc: this.ecc() }).subscribe({
+      next: (p) => {
+        this.savingPreset.set(false);
+        this.presetName.set('');
+        this.activePreset.set(p);
+        this.presetNote.set(`Saved preset “${p.name}”.`);
+        this.loadPresets();
+      },
+      error: (e) => this.presetNote.set(problemMessages(toProblem(e)).join(' ') || toProblem(e).title),
+    });
+  }
+
+  protected deletePreset(p: EmbedPreset): void {
+    this.api.deletePreset(p.id).subscribe(() => {
+      this.activePreset.set(null);
+      this.presetNote.set(`Deleted preset “${p.name}”.`);
+      this.loadPresets();
+    });
   }
 
   ngOnDestroy(): void {

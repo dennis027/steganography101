@@ -371,3 +371,6 @@ export interface BatchItem { id: string; status: string; media: 'image' | 'audio
 export interface BatchScan { id: string; name: string; status: string; sealed: boolean; progress: number; created_at: string;
   finished_at: string | null; max_files: number; items: BatchItem[];
   summary: { total: number; succeeded: number; failed: number; pending: number; flagged: number; verdicts: Record<string, number> } }
+
+export interface EmbedPreset { id: string; name: string; media: 'image' | 'audio' | 'video'; algorithm_id: string;
+  profile: 'marked' | 'stealth'; encrypt: boolean; compress: boolean; ecc: 'none' | 'low' | 'medium' | 'high'; created_at: string }

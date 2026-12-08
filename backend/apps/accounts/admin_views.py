@@ -216,3 +216,14 @@ class SystemView(APIView):
             "limits": limits,
             "security": security,
         })
+
+
+class HealthView(APIView):
+    """Live health of the database, queues, workers, schedule, storage and security posture."""
+
+    permission_classes = [IsAdmin, SessionOnly]
+
+    def get(self, request: Request) -> Response:
+        from apps.common.health import collect
+
+        return Response(collect())

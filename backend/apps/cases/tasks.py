@@ -4,8 +4,11 @@ from typing import Any
 
 from celery import shared_task
 
+from apps.common.heartbeat import records
+
 
 @shared_task(name="cases.reverify_evidence")
+@records("cases.reverify_evidence")
 def reverify_evidence() -> dict[str, Any]:
     from .integrity import reverify_all
 
@@ -13,6 +16,7 @@ def reverify_evidence() -> dict[str, Any]:
 
 
 @shared_task(name="cases.task_reminders")
+@records("cases.task_reminders")
 def task_reminders() -> int:
     from .collab import remind_due_tasks
 

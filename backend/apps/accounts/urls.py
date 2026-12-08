@@ -32,4 +32,5 @@ admin_urlpatterns = [
     path("users/<uuid:user_id>/password", admin_views.UserPasswordView.as_view()),
     path("users/<uuid:user_id>/reset-2fa", admin_views.UserResetTwoFactorView.as_view()),
     path("system", admin_views.SystemView.as_view()),
+    path("health", admin_views.HealthView.as_view()),
 ]

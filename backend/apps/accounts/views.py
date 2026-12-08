@@ -26,6 +26,7 @@ from apps.audit import services as audit
 from apps.common.auth import user_of
 from apps.common.errors import ApiProblem
 
+from . import signin
 from .models import TwoFactor, User, UserSession
 from .security import decrypt_secret, use_recovery_code, verify_totp
 from .sessions import revoke
@@ -94,8 +95,9 @@ class LoginView(APIView):
                              "Too many failed attempts. Try again later.", 423)
         user = authenticate(request, username=username, password=ser.validated_data["password"])
         if user is None or not user.is_active:
+            signin.failed_attempt(request)
             if candidate:
-                _register_failure(candidate)
+                _register_failure(candidate, request)
             audit.record("auth.login", request=request, actor=candidate, outcome="FAILURE",
                          details={"username": username[:150]})
             raise _GENERIC_FAILURE
@@ -108,12 +110,15 @@ class LoginView(APIView):
         return _complete_login(request, user, "password")
 
 
-def _register_failure(user: User) -> None:
+def _register_failure(user: User, request: Request) -> None:
     user.failed_login_count += 1
-    if user.failed_login_count >= settings.UMBRA_LOGIN_MAX_FAILURES:
+    locked = user.failed_login_count >= settings.UMBRA_LOGIN_MAX_FAILURES
+    if locked:
         user.locked_until = timezone.now() + timedelta(seconds=settings.UMBRA_LOGIN_LOCKOUT_SECONDS)
         user.failed_login_count = 0
     user.save(update_fields=["failed_login_count", "locked_until"])
+    if locked:
+        signin.account_locked(request, user)
 
 
 def _complete_login(request: Request, user: User, method: str) -> Response:
@@ -122,6 +127,7 @@ def _complete_login(request: Request, user: User, method: str) -> Response:
     user.save(update_fields=["failed_login_count", "locked_until"])
     login(request, user)
     audit.record("auth.login", request=request, actor=user, details={"method": method})
+    signin.record_success(request, user)
     return Response(user_payload(user))
 
 
@@ -162,7 +168,8 @@ class LoginVerifyView(APIView):
         elif use_recovery_code(tf, code):
             method = "recovery_code"
         else:
-            _register_failure(user)
+            signin.failed_attempt(request)
+            _register_failure(user, request)
             audit.record("auth.login", request=request, actor=user, outcome="FAILURE",
                          details={"method": "totp", "reason": "bad_code"})
             raise ApiProblem("INVALID_CODE", "That code is not valid",

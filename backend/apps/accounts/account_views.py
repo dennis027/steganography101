@@ -241,3 +241,48 @@ class TokenDetailView(AccountView):
             audit.record("auth.token.revoke", request=request, object_type="api_token", object_id=t.id,
                          details={"path": f"umb_{t.prefix}"})
         return Response(_token_json(t))
+
+
+# ---- sign-in activity ----------------------------------------------------------------------
+
+class SignInActivityView(AccountView):
+    """Recent sign-in attempts on this account and the devices it is known to use."""
+
+    throttle_classes: list = []
+
+    def get(self, request: Request) -> Response:
+        from apps.audit.models import AuditLogEntry
+
+        from .models import LoginDevice
+        from .signin import describe
+
+        user = user_of(request)
+        rows = (AuditLogEntry.objects.filter(action="auth.login", actor=user)
+                .order_by("-seq")[:50])
+        history = [{
+            "at": e.at, "outcome": e.outcome, "ip": e.actor_ip, "device": describe(e.user_agent),
+            "method": (e.details or {}).get("method"),
+            "step": "password accepted, code pending"
+            if (e.details or {}).get("status") == "second_factor_required" else None,
+            "reason": (e.details or {}).get("reason"),
+        } for e in rows]
+        devices = [{"id": d.pk, "label": d.label, "network": d.network, "last_ip": d.last_ip,
+                    "first_seen_at": d.first_seen_at, "last_seen_at": d.last_seen_at,
+                    "sign_ins": d.sign_ins}
+                   for d in LoginDevice.objects.filter(user=user)]
+        return Response({"history": history, "devices": devices,
+                         "locked_until": user.locked_until,
+                         "failed_login_count": user.failed_login_count})
+
+
+class DeviceDetailView(AccountView):
+    throttle_classes: list = []
+
+    def delete(self, request: Request, pk: int) -> Response:
+        from .models import LoginDevice
+
+        dev = get_object_or_404(LoginDevice, pk=pk, user=user_of(request))
+        dev.delete()
+        audit.record("account.device.forget", request=request, object_type="user",
+                     object_id=request.user.pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)

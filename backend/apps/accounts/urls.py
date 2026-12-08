@@ -20,6 +20,8 @@ urlpatterns = [
     path("2fa/confirm", acc.TwoFactorConfirmView.as_view()),
     path("2fa/disable", acc.TwoFactorDisableView.as_view()),
     path("2fa/recovery-codes", acc.RecoveryCodesView.as_view()),
+    path("signins", acc.SignInActivityView.as_view()),
+    path("devices/<int:pk>", acc.DeviceDetailView.as_view()),
     path("tokens", acc.TokensView.as_view()),
     path("tokens/<uuid:pk>", acc.TokenDetailView.as_view()),
 ]

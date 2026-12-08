@@ -96,3 +96,28 @@ class ApiToken(models.Model):
 
     def __str__(self) -> str:
         return f"token:{self.prefix}"
+
+
+class LoginDevice(models.Model):
+    """A browser and network a user has signed in from; a new one triggers an alert.
+
+    The fingerprint is a hash of the coarse browser/OS label and the client's network prefix
+    (IPv4 /24, IPv6 /48), so it recognises returning devices without storing raw user agents.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="login_devices")
+    fingerprint = models.CharField(max_length=64)
+    label = models.CharField(max_length=80)
+    network = models.CharField(max_length=64, blank=True)
+    first_seen_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now_add=True)
+    last_ip = models.GenericIPAddressField(null=True, blank=True)
+    sign_ins = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ["-last_seen_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "fingerprint"],
+                                               name="uniq_login_device")]
+
+    def __str__(self) -> str:
+        return f"device:{self.user_id}:{self.label}"

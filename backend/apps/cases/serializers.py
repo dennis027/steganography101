@@ -74,13 +74,20 @@ class EvidenceSerializer(serializers.ModelSerializer):
     case_number = serializers.CharField(source="case.case_number", read_only=True)
     registered_by = serializers.SerializerMethodField()
     file = serializers.SerializerMethodField()
+    hashset_matches = serializers.SerializerMethodField()
 
     class Meta:
         model = EvidenceItem
         fields = ["id", "evidence_number", "case_id", "case_number", "registered_sha256",
                   "source_description", "acquired_at", "registered_by", "registered_at",
-                  "last_verified_at", "integrity_status", "file"]
+                  "last_verified_at", "integrity_status", "file", "hashset_matches"]
         read_only_fields = fields
+
+    def get_hashset_matches(self, obj: EvidenceItem) -> list[dict[str, Any]]:
+        from apps.hashsets.services import match_payload
+
+        return [{**match_payload(m.hashset, m.label), "matched_at": m.matched_at}
+                for m in obj.hash_matches.all()]
 
     def get_registered_by(self, obj: EvidenceItem) -> dict[str, Any] | None:
         return _user(obj.registered_by)

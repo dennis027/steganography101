@@ -170,6 +170,10 @@ class ProfileView(ToolView):
         data, name = _upload(request)
         r = profile.file_profile(data, name)
         r["sha256"] = hashlib.sha256(data).hexdigest()
+        if user_of(request).has_role("INVESTIGATOR", "ADMIN"):  # hash-set names are case data
+            from apps.hashsets.services import lookup
+
+            r["hashset_matches"] = lookup([r["sha256"]]).get(r["sha256"], [])
         _audit(request, "profile", data, name, kind=r["type"]["mime"][:60],
                count=r["strings"]["total"])
         return Response(r)

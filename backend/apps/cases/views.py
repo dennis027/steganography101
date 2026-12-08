@@ -161,7 +161,8 @@ class EvidenceListView(APIView):
 
     def get(self, request: Request, case_id: str) -> Response:
         case = svc.get_case(request.user, case_id)
-        qs = case.evidence.select_related("case", "stored_file", "registered_by")
+        qs = (case.evidence.select_related("case", "stored_file", "registered_by")
+              .prefetch_related("hash_matches__hashset"))
         return Response({"results": EvidenceSerializer(qs, many=True).data})
 
     def post(self, request: Request, case_id: str) -> Response:

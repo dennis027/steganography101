@@ -19,6 +19,7 @@ api_v1: list[URLPattern | URLResolver] = [
     path("", include("apps.reports.urls")),
     path("", include("apps.tools.urls")),
     path("", include("apps.notifications.urls")),
+    path("", include("apps.hashsets.urls")),
     path("search", SearchView.as_view()),
 ]
 

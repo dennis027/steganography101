@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "apps.reports",
     "apps.tools",
     "apps.notifications",
+    "apps.hashsets",
 ]
 
 MIDDLEWARE = [
@@ -132,6 +133,9 @@ UMBRA_MAX_COMPARE_IMAGE_PIXELS = env_int("UMBRA_MAX_COMPARE_IMAGE_PIXELS", 4_000
 UMBRA_MAX_COMPARE_PAYLOAD_BYTES = env_int("UMBRA_MAX_COMPARE_PAYLOAD_BYTES", 256 * 1024)
 UMBRA_MAX_AUDIO_BYTES = env_int("UMBRA_MAX_AUDIO_BYTES", 200 * 1024 * 1024)
 UMBRA_BATCH_MAX_FILES = env_int("UMBRA_BATCH_MAX_FILES", 50)
+UMBRA_HASHSET_MAX_ENTRIES = env_int("UMBRA_HASHSET_MAX_ENTRIES", 2_000_000)
+UMBRA_HASHSET_MAX_IMPORT_LINES = env_int("UMBRA_HASHSET_MAX_IMPORT_LINES", 500_000)
+UMBRA_HASHSET_MAX_IMPORT_BYTES = env_int("UMBRA_HASHSET_MAX_IMPORT_BYTES", 64 * 1024 * 1024)
 UMBRA_MAX_EVIDENCE_BYTES = env_int("UMBRA_MAX_EVIDENCE_BYTES", 200 * 1024 * 1024)
 # Synchronous (password-bearing) audio requests: 10 minutes of 48 kHz audio.
 UMBRA_MAX_SYNC_AUDIO_BYTES = env_int("UMBRA_MAX_SYNC_AUDIO_BYTES", 128 * 1024 * 1024)
@@ -206,6 +210,7 @@ CELERY_TASK_ROUTES = {
     "apps.operations.tasks.*": {"queue": "media"},
     "apps.reports.tasks.*": {"queue": "analysis"},
     "cases.reverify_evidence": {"queue": "analysis"},
+    "hashsets.rescan": {"queue": "analysis"},
     "apps.ml_registry.tasks.*": {"queue": "ml"},
 }
 # Retention sweeper (Phase 12): expired payload bytes, orphaned blobs, stale temp files.

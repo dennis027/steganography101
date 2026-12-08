@@ -25,7 +25,7 @@ ALLOWED_DETAIL_KEYS = {
     "error_code", "reason", "kind", "role", "roles", "username", "status", "verdict",
     "evidence_number", "case_number", "report_number", "detectors", "model", "fields",
     "integrity", "method", "path", "operation_id", "count", "frames", "transformations",
-    "algorithms", "media", "ecc", "container_version", "ecc_corrections", "mismatched",
+    "algorithms", "media", "ecc", "container_version", "ecc_corrections", "mismatched", "hashset",
 }
 
 

@@ -117,13 +117,16 @@ def register_evidence(request: Any, case: Case, data: bytes, filename: str, sour
                  object_id=item.id, details={"evidence_number": item.evidence_number,
                                              "case_number": case.case_number,
                                              "sha256": f.sha256, "filename": f.client_filename})
+    from apps.hashsets.services import match_evidence
+
+    match_evidence(item)
     return item
 
 
 def get_evidence(user: Any, evidence_id: Any) -> EvidenceItem:
     return get_object_or_404(
         EvidenceItem.objects.select_related("case", "stored_file", "registered_by")
-        .filter(case__in=visible_cases(user)), pk=evidence_id)
+        .prefetch_related("hash_matches__hashset").filter(case__in=visible_cases(user)), pk=evidence_id)
 
 
 def evidence_bytes(item: EvidenceItem) -> bytes:

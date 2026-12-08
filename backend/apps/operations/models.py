@@ -116,3 +116,26 @@ class OperationFile(models.Model):
 
     def __str__(self) -> str:
         return f"{self.use}:{self.stored_file_id}"
+
+
+class EmbedPreset(models.Model):
+    """A user's saved embedding settings. Never holds a password or any payload."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="embed_presets")
+    name = models.CharField(max_length=60)
+    media = models.CharField(max_length=8)
+    algorithm_id = models.CharField(max_length=64)
+    profile = models.CharField(max_length=10, default="marked")
+    encrypt = models.BooleanField(default=True)
+    compress = models.BooleanField(default=True)
+    ecc = models.CharField(max_length=8, default="none")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["user", "media", "name"], name="uniq_preset_name")]
+
+    def __str__(self) -> str:
+        return f"preset:{self.name}"

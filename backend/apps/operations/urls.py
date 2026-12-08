@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import presets, views
 from .dashboard import DashboardView
 
 urlpatterns = [
@@ -18,6 +18,8 @@ urlpatterns = [
     path("stego/video/capacity", views.VideoCapacityView.as_view()),
     path("stego/video/embed", views.VideoEmbedView.as_view()),
     path("stego/video/extract", views.VideoExtractView.as_view()),
+    path("presets", presets.PresetsView.as_view()),
+    path("presets/<uuid:pk>", presets.PresetDetailView.as_view()),
     path("operations", views.OperationListView.as_view()),
     path("operations/export.csv", views.OperationExportView.as_view()),
     path("operations/<uuid:operation_id>", views.OperationDetailView.as_view()),

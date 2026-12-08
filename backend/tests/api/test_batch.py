@@ -47,7 +47,8 @@ def test_batch_runs_every_file_and_notifies_once(client_for, users, django_captu
     assert all(i["verdict"] for i in done["items"])
     n = Notification.objects.get(user=users["investigator"])
     assert n.title == "Batch scan completed" and n.link == f"/analysis/batch/{b['id']}"
-    assert c.post(f"{url}/files", {"file": upload(natural_png(seed=3))}, format="multipart").status_code == 409
+    late = c.post(f"{url}/files", {"file": upload(natural_png(seed=3))}, format="multipart")
+    assert late.status_code == 409
 
 
 @pytest.mark.django_db

@@ -24,6 +24,7 @@ evidence and reports.
 | 11 | Analytics dashboard, user & role administration, effective-limits view | ✅ [report](docs/phases/phase-11.md) |
 | 12 | Hardening: CSP, retention sweeper, least-privilege DB role, mypy, security probe, perf baseline | ✅ [report](docs/phases/phase-12.md) |
 | F | Feature pack: forensic tools, text stego, batch analysis, 2FA, API tokens, exports, search, notifications, landing page | ✅ [report](docs/phases/features-pack.md) |
+| F2 | Feature pack 2: file profile, JPEG analysis, spectrogram, hash sets, case tasks, discussion, timeline, export bundle, sign-in alerts, system health | ✅ [report](docs/phases/features-pack-2.md) |
 | 13 | Deployment, backups, demo data, user guide | Planned |
 
 Features that are not built yet appear in the UI with a **Planned** label and are never simulated.

@@ -28,6 +28,19 @@ DEBUG = False
 ALLOWED_HOSTS = [h for h in env("DJANGO_ALLOWED_HOSTS", "localhost").split(",") if h]
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
+# --- Split deployment --------------------------------------------------------------------
+# When the SPA is served from another origin (e.g. GitHub Pages), list that origin here. It is
+# allowed by CORS (with credentials) and trusted for CSRF; nothing else is.
+UMBRA_FRONTEND_ORIGINS = [o.strip().rstrip("/")
+                          for o in os.environ.get("UMBRA_FRONTEND_ORIGINS", "").split(",") if o.strip()]
+CSRF_TRUSTED_ORIGINS += [o for o in UMBRA_FRONTEND_ORIGINS if o not in CSRF_TRUSTED_ORIGINS]
+# Render (and similar hosts) publish the service's public hostname in the environment.
+_platform_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+if _platform_host and _platform_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_platform_host)
+# Number of reverse proxies in front of the app that append to X-Forwarded-For.
+UMBRA_PROXY_HOPS = max(1, env_int("UMBRA_PROXY_HOPS", 1))
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -52,7 +65,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "apps.common.cors.HealthzMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "apps.common.cors.CorsMiddleware",
     "apps.common.middleware.RequestIdMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -81,17 +96,40 @@ TEMPLATES = [
     }
 ]
 
-DATABASES = {
-    "default": {
+def database_from_url(url: str) -> dict[str, object]:
+    """Parse a postgres:// URL (as Render and most hosts provide it) into Django settings."""
+    from urllib.parse import parse_qs, unquote, urlsplit
+
+    u = urlsplit(url)
+    if u.scheme not in {"postgres", "postgresql"}:
+        raise RuntimeError("DATABASE_URL must be a postgres:// URL")
+    options = {k: v[-1] for k, v in parse_qs(u.query).items() if k in {"sslmode", "sslrootcert"}}
+    return {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": env("POSTGRES_DB", "umbra"),
-        "USER": env("POSTGRES_USER", "umbra"),
-        "PASSWORD": env("POSTGRES_PASSWORD"),
-        "HOST": env("POSTGRES_HOST", "postgres"),
-        "PORT": env("POSTGRES_PORT", "5432"),
+        "NAME": unquote(u.path.lstrip("/")),
+        "USER": unquote(u.username or ""),
+        "PASSWORD": unquote(u.password or ""),
+        "HOST": u.hostname or "",
+        "PORT": str(u.port or 5432),
         "CONN_MAX_AGE": 60,
+        "OPTIONS": options,
     }
-}
+
+
+if os.environ.get("DATABASE_URL"):
+    DATABASES = {"default": database_from_url(env("DATABASE_URL"))}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("POSTGRES_DB", "umbra"),
+            "USER": env("POSTGRES_USER", "umbra"),
+            "PASSWORD": env("POSTGRES_PASSWORD"),
+            "HOST": env("POSTGRES_HOST", "postgres"),
+            "PORT": env("POSTGRES_PORT", "5432"),
+            "CONN_MAX_AGE": 60,
+        }
+    }
 # Least-privilege runtime role (Phase 12): when UMBRA_DB_APP_USER is set, the application
 # connects as it. Migrations and `setup_db_roles` run with UMBRA_DB_ROLE=owner.
 if os.environ.get("UMBRA_DB_APP_USER") and os.environ.get("UMBRA_DB_ROLE", "app") != "owner":
@@ -159,9 +197,14 @@ DATA_UPLOAD_MAX_NUMBER_FILES = 4
 
 # --- Security ------------------------------------------------------------------
 SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SAMESITE = "Strict"
+# Cross-site SPA (frontend origin listed above) needs SameSite=None cookies (sent only over HTTPS,
+# guarded by CORS + CSRF token + Origin check). Same-site deployments keep Strict.
+_SAMESITE = os.environ.get("UMBRA_COOKIE_SAMESITE") or ("None" if UMBRA_FRONTEND_ORIGINS else "Strict")
+if _SAMESITE not in {"Strict", "Lax", "None"}:
+    raise RuntimeError("UMBRA_COOKIE_SAMESITE must be Strict, Lax or None")
+SESSION_COOKIE_SAMESITE = _SAMESITE
 SESSION_COOKIE_AGE = 8 * 3600
-CSRF_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_SAMESITE = _SAMESITE
 CSRF_COOKIE_HTTPONLY = False  # SPA must read it to send X-CSRFToken
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "no-referrer"
@@ -174,6 +217,7 @@ UMBRA_EXTRACTED_RETENTION_HOURS = env_int("UMBRA_EXTRACTED_RETENTION_HOURS", 24)
 
 # --- DRF -----------------------------------------------------------------------
 REST_FRAMEWORK = {
+    "NUM_PROXIES": UMBRA_PROXY_HOPS,  # throttling identifies clients the same way as client_ip()
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication",
                                        "apps.accounts.tokens.ApiTokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
@@ -232,7 +276,7 @@ CELERY_BEAT_SCHEDULE = {
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": env("REDIS_CACHE_URL", "redis://redis:6379/1"),
+        "LOCATION": env("REDIS_CACHE_URL", os.environ.get("REDIS_URL", "redis://redis:6379/1")),
     }
 }
 

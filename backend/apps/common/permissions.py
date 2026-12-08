@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.conf import settings
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 
@@ -33,9 +34,17 @@ IsAdmin = roles_required(Role.ADMIN)
 
 
 def client_ip(request: Any) -> str | None:
-    """Client IP as seen by the edge. Nginx sets X-Forwarded-For; trust only its last hop."""
+    """Client IP as seen by the edge.
+
+    Each trusted proxy appends one address to X-Forwarded-For, so with ``UMBRA_PROXY_HOPS`` proxies
+    the client is that many entries from the right. Entries further left are client-supplied and
+    never trusted.
+    """
     xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
     if xff:
-        return xff.split(",")[-1].strip() or None
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            hops = int(getattr(settings, "UMBRA_PROXY_HOPS", 1))
+            return str(parts[-hops] if len(parts) >= hops else parts[0])
     remote = request.META.get("REMOTE_ADDR")
     return str(remote) if remote else None

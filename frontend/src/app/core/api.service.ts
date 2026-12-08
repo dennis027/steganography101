@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
+import { API, csrfStore } from './api-base';
 import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
   CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
@@ -9,14 +10,13 @@ import {
   HashSet, HashImportResult, HashEntryRow, EvidenceHashMatch, HashMatch,
   CaseTask, CaseComment, PersonRef, TimelineEvent, SignInActivity, HealthReport } from './models';
 
-const API = '/api/v1';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
 
   csrf(): Observable<{ csrfToken: string }> {
-    return this.http.get<{ csrfToken: string }>(`${API}/auth/csrf`);
+    return this.http.get<{ csrfToken: string }>(`${API}/auth/csrf`).pipe(tap((r) => (csrfStore.token = r.csrfToken)));
   }
   login(username: string, password: string): Observable<User | { mfa_required: true }> {
     return this.http.post<User | { mfa_required: true }>(`${API}/auth/login`, { username, password });

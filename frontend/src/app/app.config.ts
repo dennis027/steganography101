@@ -2,7 +2,7 @@ import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalE
 import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
-import { sessionInterceptor } from './core/interceptors';
+import { crossOriginInterceptor, sessionInterceptor } from './core/interceptors';
 import { ThemeService } from './core/theme.service';
 
 export const appConfig: ApplicationConfig = {
@@ -12,7 +12,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
       withXsrfConfiguration({ cookieName: 'csrftoken', headerName: 'X-CSRFToken' }),
-      withInterceptors([sessionInterceptor]),
+      withInterceptors([crossOriginInterceptor, sessionInterceptor]),
     ),
   ],
 };

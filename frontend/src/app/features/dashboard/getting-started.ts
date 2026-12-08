@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { Icon } from '../../shared/icon';
+import { API } from '../../core/api-base';
 
 export interface OnboardingStep { key: string; title: string; text: string; link: string; done: boolean }
 const HIDE_KEY = 'umbra.onboarding.hidden.';
@@ -59,7 +60,7 @@ export class GettingStarted {
     let hidden = false;
     try { hidden = localStorage.getItem(this.key) === '1'; } catch { /* ignore */ }
     if (hidden) return;
-    this.http.get<{ steps: OnboardingStep[]; done: number; total: number }>('/api/v1/auth/onboarding').subscribe({
+    this.http.get<{ steps: OnboardingStep[]; done: number; total: number }>(`${API}/auth/onboarding`).subscribe({
       next: (r) => {
         this.steps.set(r.steps);
         this.done.set(r.done);

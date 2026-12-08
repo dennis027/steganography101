@@ -43,12 +43,15 @@ export class AuthService {
     await firstValueFrom(this.api.csrf());
     const r = await firstValueFrom(this.api.login(username, password));
     if ('mfa_required' in r) return 'mfa';
+    await firstValueFrom(this.api.csrf()); // signing in rotates the CSRF token
     this.user.set(r);
     return 'ok';
   }
 
   async verify(code: string): Promise<void> {
-    this.user.set(await firstValueFrom(this.api.loginVerify(code)));
+    const u = await firstValueFrom(this.api.loginVerify(code));
+    await firstValueFrom(this.api.csrf()); // signing in rotates the CSRF token
+    this.user.set(u);
   }
 
   async logout(): Promise<void> {

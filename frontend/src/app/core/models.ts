@@ -365,3 +365,9 @@ export interface TwoFactorStatus { enabled: boolean; confirmed_at: string | null
 export interface TwoFactorSetup { secret: string; otpauth_uri: string; issuer: string; digits: number; period: number }
 export interface ApiTokenInfo { id: string; name: string; prefix: string; created_at: string; expires_at: string;
   last_used_at: string | null; revoked_at: string | null; state: 'active' | 'expired' | 'revoked'; token?: string }
+
+export interface BatchItem { id: string; status: string; media: 'image' | 'audio'; filename: string; sha256: string;
+  verdict: Verdict | null; estimated_rate: number | null; error_code: string }
+export interface BatchScan { id: string; name: string; status: string; sealed: boolean; progress: number; created_at: string;
+  finished_at: string | null; max_files: number; items: BatchItem[];
+  summary: { total: number; succeeded: number; failed: number; pending: number; flagged: number; verdicts: Record<string, number> } }

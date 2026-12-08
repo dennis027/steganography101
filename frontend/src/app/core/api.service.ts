@@ -5,7 +5,7 @@ import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
   CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
   TextEmbedResult, TextExtractResult, AppNotification, SearchHit,
-  UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo } from './models';
+  UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo, BatchScan } from './models';
 
 const API = '/api/v1';
 
@@ -91,6 +91,22 @@ export class ApiService {
   }
   search(q: string): Observable<{ query: string; results: SearchHit[] }> {
     return this.http.get<{ query: string; results: SearchHit[] }>(`${API}/search`, { params: { q } });
+  }
+
+  // ---- Batch steganalysis ----
+  createBatch(name: string): Observable<BatchScan> {
+    return this.http.post<BatchScan>(`${API}/analysis/batch`, { name });
+  }
+  batch(id: string): Observable<BatchScan> {
+    return this.http.get<BatchScan>(`${API}/analysis/batch/${id}`);
+  }
+  addBatchFile(id: string, file: File): Observable<{ id: string; status: string }> {
+    const fd = new FormData();
+    fd.append('file', file);
+    return this.http.post<{ id: string; status: string }>(`${API}/analysis/batch/${id}/files`, fd);
+  }
+  startBatch(id: string): Observable<BatchScan> {
+    return this.http.post<BatchScan>(`${API}/analysis/batch/${id}/start`, {});
   }
 
   // ---- My account ----

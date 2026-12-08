@@ -78,6 +78,7 @@ export class Operations {
   template: `
     @if (op(); as o) {
       <div class="panel-header"><div><h1>{{ o.kind }} operation</h1><div class="mono muted small">{{ o.id }}</div></div>
+        @if (o.kind === 'BATCH_SCAN') { <a class="btn outline" [routerLink]="['/analysis/batch', o.id]">Open batch results</a> }
         <span class="badge" [class.ok]="o.status === 'SUCCEEDED'" [class.danger]="o.status === 'FAILED'">{{ o.status }}</span></div>
       <div class="grid-2">
         <div class="panel">

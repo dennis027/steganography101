@@ -41,6 +41,8 @@ export const MODULES: ModuleDef[] = [
     roles: ['OPERATOR', 'INVESTIGATOR'], description: 'Metadata inspector and scrubber, ELA, bit planes, hidden-data carving, image diff and hashes.', icon: 'search' },
   { path: 'analysis', label: 'Steganalysis', group: 'Analysis', status: 'available', phase: '6',
     roles: ['INVESTIGATOR', 'OPERATOR'], description: 'Chi-square, RS and SPA tests for LSB replacement, with graded verdicts and stated limits.', icon: 'analysis' },
+  { path: 'analysis/batch', label: 'Batch Steganalysis', group: 'Analysis', status: 'available', phase: 'F',
+    roles: ['INVESTIGATOR', 'OPERATOR'], description: 'Screen up to 50 images and WAV files in one run, ranked by verdict.', icon: 'layers' },
   { path: 'ml', label: 'ML Analysis', group: 'Analysis', status: 'available', phase: '7',
     roles: ['INVESTIGATOR'], description: 'Calibrated probability from a hash-pinned classifier, with its model card and measured error rates.', icon: 'ml' },
   { path: 'cases', label: 'Cases & Evidence', group: 'Forensics', status: 'available', phase: '10',

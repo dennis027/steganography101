@@ -280,6 +280,7 @@ export interface EvidenceItem {
   source_description: string; acquired_at: string | null; registered_by: UserRef; registered_at: string;
   last_verified_at: string | null; integrity_status: 'VERIFIED' | 'MISMATCH' | 'UNVERIFIED';
   file: { filename: string; size_bytes: number; md5: string; detected_mime: string; media_kind: string };
+  hashset_matches?: (HashMatch & { matched_at: string })[];
 }
 export interface EvidenceOperation {
   id: string; kind: string; status: string; created_at: string; user: string; error_code: string;
@@ -374,6 +375,14 @@ export interface SpectrumResult {
   peak_dbfs: number | null; rms_dbfs: number | null; dc_offset: number;
   bands: { label: string; from_hz: number; to_hz: number; share: number }[]; warnings: string[]; notes: string[];
 }
+export type HashSetCategory = 'KNOWN_BAD' | 'KNOWN_GOOD' | 'WATCH';
+export interface HashSet { id: string; name: string; description: string; category: HashSetCategory; active: boolean;
+  entry_count: number; created_by: string; created_at: string; updated_at: string; can_edit: boolean }
+export interface HashImportResult { lines: number; parsed: number; added: number; duplicates: number; invalid: number;
+  other_algorithms: number; invalid_lines: number[]; entry_count: number }
+export interface HashEntryRow { sha256: string; label: string; added_at: string }
+export interface EvidenceHashMatch { hashset_id: string; hashset: string; category: HashSetCategory; label: string;
+  sha256: string; matched_at: string; evidence_id: string; evidence_number: string; case_id: string; case_number: string }
 export interface HashMatch { hashset_id: string; hashset: string; category: 'KNOWN_BAD' | 'KNOWN_GOOD' | 'WATCH';
   label: string }
 export interface TextEmbedResult { operation_id: string; stego_text: string; hidden_chars: number; encrypted: boolean;

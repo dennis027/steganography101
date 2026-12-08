@@ -82,7 +82,11 @@ type Tab = 'evidence' | 'findings' | 'reports' | 'members';
                 <tbody>
                   @for (e of evidence(); track e.id) {
                     <tr>
-                      <td class="mono"><a [routerLink]="['/evidence', e.id]" [attr.data-testid]="'ev-' + e.evidence_number">{{ e.evidence_number }}</a></td>
+                      <td class="mono"><a [routerLink]="['/evidence', e.id]" [attr.data-testid]="'ev-' + e.evidence_number">{{ e.evidence_number }}</a>
+                        @for (m of e.hashset_matches ?? []; track m.hashset_id) {
+                          <span class="badge" [class]="m.category === 'KNOWN_GOOD' ? 'ok' : m.category === 'KNOWN_BAD' ? 'danger' : 'warn'"
+                                [title]="'Matches hash set ' + m.hashset">{{ m.category === 'KNOWN_GOOD' ? 'known good' : 'hash match' }}</span>
+                        }</td>
                       <td>{{ e.file.filename || '(unnamed)' }}<div class="muted small">{{ e.file.detected_mime }} · {{ fmtBytes(e.file.size_bytes) }}</div></td>
                       <td class="mono" [title]="e.registered_sha256">{{ short(e.registered_sha256, 16) }}</td>
                       <td><span class="badge" [class.ok]="e.integrity_status === 'VERIFIED'" [class.danger]="e.integrity_status === 'MISMATCH'">

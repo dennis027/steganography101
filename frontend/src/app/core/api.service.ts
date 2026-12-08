@@ -5,7 +5,8 @@ import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
   CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
   TextEmbedResult, TextExtractResult, AppNotification, SearchHit,
-  UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo, BatchScan, EmbedPreset } from './models';
+  UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo, BatchScan, EmbedPreset,
+  HashSet, HashImportResult, HashEntryRow, EvidenceHashMatch, HashMatch } from './models';
 
 const API = '/api/v1';
 
@@ -85,6 +86,37 @@ export class ApiService {
   }
 
   /** CSV exports (`/operations/export.csv`, `/audit/export.csv`, `/cases/{id}/evidence.csv`). */
+  hashsets(): Observable<{ results: HashSet[] }> {
+    return this.http.get<{ results: HashSet[] }>(`${API}/hashsets`);
+  }
+  hashset(id: string): Observable<HashSet> {
+    return this.http.get<HashSet>(`${API}/hashsets/${id}`);
+  }
+  createHashset(body: { name: string; category: string; description: string }): Observable<HashSet> {
+    return this.http.post<HashSet>(`${API}/hashsets`, body);
+  }
+  updateHashset(id: string, body: Partial<Pick<HashSet, 'name' | 'description' | 'category' | 'active'>>): Observable<HashSet> {
+    return this.http.patch<HashSet>(`${API}/hashsets/${id}`, body);
+  }
+  deleteHashset(id: string): Observable<void> {
+    return this.http.delete<void>(`${API}/hashsets/${id}`);
+  }
+  hashEntries(id: string, q = '', offset = 0): Observable<{ count: number; offset: number; results: HashEntryRow[] }> {
+    return this.http.get<{ count: number; offset: number; results: HashEntryRow[] }>(`${API}/hashsets/${id}/entries`,
+      { params: { q, offset } });
+  }
+  importHashes(id: string, body: FormData | { text: string }): Observable<HashImportResult> {
+    return this.http.post<HashImportResult>(`${API}/hashsets/${id}/entries`, body);
+  }
+  deleteHashEntry(id: string, sha256: string): Observable<void> {
+    return this.http.delete<void>(`${API}/hashsets/${id}/entries/${sha256}`);
+  }
+  hashMatches(): Observable<{ results: EvidenceHashMatch[] }> {
+    return this.http.get<{ results: EvidenceHashMatch[] }>(`${API}/hashsets/matches`);
+  }
+  hashLookup(sha256: string[]): Observable<{ matches: Record<string, HashMatch[]> }> {
+    return this.http.post<{ matches: Record<string, HashMatch[]> }>(`${API}/hashsets/lookup`, { sha256 });
+  }
   exportCsv(path: string, params: Record<string, string> = {}): Observable<HttpResponse<Blob>> {
     return this.http.get(`${API}${path}`, { params: new HttpParams({ fromObject: params }), responseType: 'blob',
       observe: 'response' });

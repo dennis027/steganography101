@@ -42,6 +42,12 @@ const PATHS: Record<string, string> = {
   layers: 'M12 4l9 4.5-9 4.5-9-4.5zM3 12.5l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5',
   type: 'M5 6V4h14v2M12 4v16M9 20h6',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  hash: 'M9 4L7 20M17 4l-2 16M4 9h16M3 15h16',
+  tasks: 'M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9',
+  chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
+  pulse: 'M3 12h4l2-5 4 10 2-5h6',
+  timeline: 'M6 4v16M6 7h.01M6 12h.01M6 17h.01M10 7h10M10 12h7M10 17h9',
+  archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
   refresh: 'M20 11a8 8 0 0 0-14.3-4.6M4 4v4h4M4 13a8 8 0 0 0 14.3 4.6M20 20v-4h-4',
 };
 

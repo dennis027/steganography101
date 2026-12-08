@@ -33,6 +33,13 @@ import { CUSTODY_UI, canWrite, custodyBreaks } from './cases-util';
           @if (e.my_role) { <a class="btn" [href]="api.evidenceDownloadUrl(e.id)" download (click)="afterDownload()">Download original</a> }
         </div>
       </div>
+      @for (m of e.hashset_matches ?? []; track m.hashset_id) {
+        <div class="alert small" [class]="m.category === 'KNOWN_GOOD' ? 'ok' : m.category === 'KNOWN_BAD' ? 'danger' : 'warn'"
+             data-testid="hashset-match">
+          <strong>Hash-set match:</strong> identical to an entry in <a [routerLink]="['/hashsets', m.hashset_id]">{{ m.hashset }}</a>
+          ({{ m.category === 'KNOWN_BAD' ? 'known bad' : m.category === 'KNOWN_GOOD' ? 'known good' : 'watch list' }}){{ m.label ? ': ' + m.label : '' }}.
+          An exact SHA-256 match means the same bytes; record your own assessment as a finding.</div>
+      }
       @if (e.integrity_status === 'MISMATCH') {
         <div class="alert danger" role="alert"><strong>The stored original no longer matches its registered SHA-256.</strong>
           It cannot be downloaded or analysed, and any report will flag it. Investigate the storage before relying on this item.</div>

@@ -26,10 +26,11 @@ from .models import LoginDevice, Role, User
 
 log = logging.getLogger(__name__)
 
-_BROWSERS = [("Edge", r"Edg/"), ("Opera", r"OPR/"), ("Brave", r"Brave"), ("Firefox", r"Firefox/"),
-             ("Chrome", r"Chrome/|CriOS/"), ("Safari", r"Version/.*Safari/"), ("curl", r"^curl/"),
-             ("Python", r"python-requests|aiohttp|Python-urllib|httpx"),
-             ("Playwright", r"HeadlessChrome")]
+# Order matters: more specific tokens first (Edge and headless Chrome also contain "Chrome/").
+_BROWSERS = [("Headless Chrome", r"HeadlessChrome/"), ("Edge", r"Edg/"), ("Opera", r"OPR/"),
+             ("Brave", r"Brave"), ("Firefox", r"Firefox/"), ("Chrome", r"Chrome/|CriOS/"),
+             ("Safari", r"Version/.*Safari/"), ("curl", r"^curl/"),
+             ("Python", r"python-requests|aiohttp|Python-urllib|httpx")]
 _SYSTEMS = [("Android", r"Android"), ("iOS", r"iPhone|iPad|iPod"), ("Windows", r"Windows NT"),
             ("macOS", r"Mac OS X|Macintosh"), ("ChromeOS", r"CrOS"), ("Linux", r"Linux|X11")]
 
@@ -38,8 +39,6 @@ def describe(user_agent: str) -> str:
     """Coarse 'Browser on OS' label for display and fingerprinting."""
     ua = user_agent or ""
     browser = next((n for n, rx in _BROWSERS if re.search(rx, ua)), "Unknown browser")
-    if browser == "Playwright":
-        browser = "Headless Chrome"
     system = next((n for n, rx in _SYSTEMS if re.search(rx, ua)), "")
     return f"{browser} on {system}" if system else browser
 

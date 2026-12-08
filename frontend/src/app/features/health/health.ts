@@ -44,7 +44,7 @@ export function every(seconds: number): string {
 
       <div class="grid">
         @for (c of r.checks; track c.name) {
-          <section class="panel check" [attr.data-check]="c.name">
+          <section class="panel hc" [attr.data-check]="c.name">
             <div class="panel-header"><h3>{{ c.label }}</h3>
               <span class="badge" [class]="ui[c.status].cls">{{ c.status === 'ok' ? 'ok' : c.status === 'warn' ? 'attention' : 'problem' }}</span></div>
             <p class="summary">{{ c.summary }}</p>
@@ -64,13 +64,13 @@ export function every(seconds: number): string {
                 @empty { <p class="small">Start the worker container; queued jobs will wait until one runs.</p> }
               }
               @case ('scheduler') {
-                <table class="data small"><thead><tr><th>Job</th><th>Every</th><th>Last run</th></tr></thead><tbody>
+                <div class="scroll"><table class="data small"><thead><tr><th>Job</th><th>Every</th><th>Last run</th></tr></thead><tbody>
                   @for (j of c.details['jobs']; track j.task) {
                     <tr><td class="mono">{{ j.task }}</td><td>{{ every(j.interval_seconds) }}</td>
                       <td><span class="badge" [class]="stateCls(j.status)">{{ j.note }}</span>
                         @if (j.last_run) { <div class="muted">{{ j.last_run | date:'MMM d, HH:mm' }}</div> }</td></tr>
                   }
-                </tbody></table>
+                </tbody></table></div>
               }
               @case ('storage') {
                 <div class="meter" role="meter" [attr.aria-valuenow]="usedPct(c)" aria-valuemin="0" aria-valuemax="100"
@@ -104,7 +104,10 @@ export function every(seconds: number): string {
     .big { font-size: 14px; padding: 6px 12px; display: inline-flex; gap: 6px; align-items: center; }
     .versions { margin-left: auto; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--gap); }
-    .check h3 { margin: 0; }
+    .hc { display: flex; flex-direction: column; min-width: 0; }
+    .hc h3 { margin: 0; }
+    .hc .scroll { overflow-x: auto; }
+    .hc .mono { word-break: break-all; }
     .summary { margin: 6px 0 10px; }
     .tiny { font-size: 11px; margin: 8px 0 0; }
     .meter { height: 8px; border-radius: 4px; background: var(--bg-3); overflow: hidden; }

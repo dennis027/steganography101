@@ -41,6 +41,7 @@ def test_runtime_role_is_append_only_on_audit_and_custody(app_role, users):
         assert "permission denied" in str(exc.value)
     for stmt in ("UPDATE cases_custodyevent SET notes = 'x'", "DELETE FROM cases_custodyevent",
                  "TRUNCATE cases_custodyevent", "DELETE FROM django_migrations",
+                 "UPDATE cases_casecomment SET body = 'x'", "DELETE FROM cases_casecomment",
                  "DROP TRIGGER IF EXISTS audit_append_only ON audit_auditlogentry",
                  "CREATE TABLE public.sneaky (id int)"):
         with pytest.raises(Exception) as exc:
@@ -52,6 +53,8 @@ def test_runtime_role_is_append_only_on_audit_and_custody(app_role, users):
 def test_runtime_role_can_do_normal_work(app_role, users):
     _as(app_role, "UPDATE accounts_user SET full_name = full_name WHERE username = 'admin'")
     _as(app_role, "SELECT 1 FROM cases_custodyevent LIMIT 1")
+    _as(app_role, "SELECT 1 FROM cases_casecomment LIMIT 1")
+    _as(app_role, "UPDATE cases_casetask SET title = title")
     rows = _as(app_role, "SELECT rolsuper, rolcreaterole, rolcreatedb FROM pg_roles "
                          "WHERE rolname = current_user")
     assert rows == [(False, False, False)]

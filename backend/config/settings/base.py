@@ -211,6 +211,7 @@ CELERY_TASK_ROUTES = {
     "apps.reports.tasks.*": {"queue": "analysis"},
     "cases.reverify_evidence": {"queue": "analysis"},
     "hashsets.rescan": {"queue": "analysis"},
+    "cases.task_reminders": {"queue": "analysis"},
     "apps.ml_registry.tasks.*": {"queue": "ml"},
 }
 # Retention sweeper (Phase 12): expired payload bytes, orphaned blobs, stale temp files.
@@ -220,6 +221,9 @@ CELERY_BEAT_SCHEDULE = {
     # Re-hash every evidence original against its registered SHA-256 (default: daily).
     "reverify-evidence": {"task": "cases.reverify_evidence",
                           "schedule": float(env_int("UMBRA_REVERIFY_INTERVAL_SECONDS", 86400))},
+    # Due and overdue case tasks: one reminder per task per day (deduplicated).
+    "task-reminders": {"task": "cases.task_reminders",
+                       "schedule": float(env_int("UMBRA_TASK_REMINDER_INTERVAL_SECONDS", 3600))},
 }
 
 CACHES = {

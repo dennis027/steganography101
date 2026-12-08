@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import collab_views, views
 
 urlpatterns = [
     path("cases", views.CasesView.as_view()),
@@ -11,6 +11,11 @@ urlpatterns = [
     path("cases/<uuid:case_id>/evidence.csv", views.EvidenceExportView.as_view()),
     path("cases/<uuid:case_id>/findings", views.FindingsView.as_view()),
     path("cases/<uuid:case_id>/operations", views.CaseOperationsView.as_view()),
+    path("cases/<uuid:case_id>/tasks", collab_views.CaseTasksView.as_view()),
+    path("cases/<uuid:case_id>/comments", collab_views.CaseCommentsView.as_view()),
+    path("cases/<uuid:case_id>/timeline", collab_views.CaseTimelineView.as_view()),
+    path("tasks/mine", collab_views.MyTasksView.as_view()),
+    path("tasks/<uuid:task_id>", collab_views.TaskDetailView.as_view()),
     path("evidence/<uuid:evidence_id>", views.EvidenceDetailView.as_view()),
     path("evidence/<uuid:evidence_id>/verify", views.EvidenceVerifyView.as_view()),
     path("evidence/<uuid:evidence_id>/custody", views.CustodyView.as_view()),

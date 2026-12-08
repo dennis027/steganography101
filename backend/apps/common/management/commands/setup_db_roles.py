@@ -23,7 +23,7 @@ from typing import Any
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
-APPEND_ONLY_TABLES = ["audit_auditlogentry", "cases_custodyevent"]
+APPEND_ONLY_TABLES = ["audit_auditlogentry", "cases_custodyevent", "cases_casecomment"]
 READ_ONLY_TABLES = ["django_migrations"]
 
 

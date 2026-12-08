@@ -10,3 +10,10 @@ def reverify_evidence() -> dict[str, Any]:
     from .integrity import reverify_all
 
     return reverify_all().as_dict()
+
+
+@shared_task(name="cases.task_reminders")
+def task_reminders() -> int:
+    from .collab import remind_due_tasks
+
+    return remind_due_tasks()

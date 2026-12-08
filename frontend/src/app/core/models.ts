@@ -346,6 +346,36 @@ export interface HiddenResult { format: string; size: number; structural_end: nu
 export interface DiffResult { image: string; mask: string; changed_pixels: number; total_pixels: number;
   changed_ratio: number; max_diff: number; psnr_db: number | null; gain: number; identical: boolean;
   width: number; height: number }
+export interface ProfileString { offset: number; encoding: 'ascii' | 'utf-16le'; length: number; text: string;
+  tag: string | null }
+export interface Region { offset: number; length: number }
+export interface ProfileResult {
+  size: number; filename: string; extension: string; sha256: string;
+  type: { mime: string; label: string; category: string };
+  extension_mismatch: boolean; expected_for_extension: string[];
+  entropy: number; entropy_reading: string; block_size: number; block_entropy: number[];
+  high_entropy_regions: Region[]; low_entropy_regions: Region[]; byte_histogram: number[];
+  printable_ratio: number; null_ratio: number; notes: string[];
+  strings: { total: number; truncated: boolean; strings: ProfileString[]; interesting: ProfileString[] };
+  hashset_matches?: HashMatch[];
+}
+export interface JpegTable { id: number; precision_bits: number; values: number[]; quality: number; standard: boolean;
+  mean_abs_diff: number; kind: 'luminance' | 'chrominance' }
+export interface JpegResult {
+  frame: { process: string; precision_bits: number; width: number; height: number;
+    components: { id: number; h: number; v: number; table: number }[] };
+  subsampling: string; progressive: boolean; restart_interval: number; estimated_quality: number | null;
+  quality_exact: boolean; tables: JpegTable[]; segments: { marker: string; label: string; offset: number; length: number }[];
+  comments: string[]; trailing_bytes: number; notes: string[];
+}
+export interface SpectrumResult {
+  image: string; width: number; height: number; fft_size: number; sample_rate: number; channels: number;
+  bits_per_sample: number; duration_s: number; frames: number; max_frequency_hz: number; coverage: number;
+  peak_dbfs: number | null; rms_dbfs: number | null; dc_offset: number;
+  bands: { label: string; from_hz: number; to_hz: number; share: number }[]; warnings: string[]; notes: string[];
+}
+export interface HashMatch { hashset_id: string; hashset: string; category: 'KNOWN_BAD' | 'KNOWN_GOOD' | 'WATCH';
+  label: string }
 export interface TextEmbedResult { operation_id: string; stego_text: string; hidden_chars: number; encrypted: boolean;
   payload_bytes: number; payload_sha256: string; visible_chars: number }
 export interface TextExtractResult { operation_id: string; message: string | null; is_text: boolean; encrypted: boolean;

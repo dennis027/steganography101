@@ -175,7 +175,7 @@ export class ApiService {
   }
 
   // ---- Forensic toolkit & text steganography ----
-  tool<T>(name: 'metadata' | 'ela' | 'bitplane' | 'hidden' | 'diff', form: FormData): Observable<T> {
+  tool<T>(name: 'metadata' | 'ela' | 'bitplane' | 'hidden' | 'diff' | 'profile' | 'jpeg' | 'spectrogram', form: FormData): Observable<T> {
     return this.http.post<T>(`${API}/tools/${name}`, form);
   }
   toolBlob(name: 'scrub' | 'carve', form: FormData): Observable<HttpResponse<Blob>> {

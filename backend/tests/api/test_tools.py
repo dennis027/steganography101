@@ -103,3 +103,61 @@ def test_text_stego_roundtrip_and_operations(client_for):
     assert "pw-Text-12345" not in str(list(AuditLogEntry.objects.values_list("details", flat=True)))
     assert client_for("investigator").post("/api/v1/stego/text/embed", {"cover": "a", "message": "b"},
                                            format="json").status_code == 403
+
+
+# ---- File profile, JPEG analysis, spectrogram ------------------------------------------------
+
+def _wav(seconds: float = 0.5, rate: int = 8000) -> bytes:
+    import struct
+
+    import numpy as np
+
+    t = np.arange(int(rate * seconds)) / rate
+    pcm = (np.sin(2 * np.pi * 440 * t) * 12000).astype("<i2").tobytes()
+    return (b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt "
+            + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16)
+            + b"data" + struct.pack("<I", len(pcm)) + pcm)
+
+
+@pytest.mark.django_db
+def test_file_profile_flags_renamed_archive(client_for):
+    c = client_for("investigator")
+    r = c.post("/api/v1/tools/profile", {"file": upload(_zip(), "invoice.pdf", "application/pdf")},
+               format="multipart")
+    assert r.status_code == 200, r.content
+    body = r.json()
+    assert body["type"]["mime"] == "application/zip" and body["extension_mismatch"] is True
+    assert len(body["sha256"]) == 64 and len(body["byte_histogram"]) == 256
+    e = AuditLogEntry.objects.filter(action="tools.profile").order_by("seq").last()
+    assert e.details["kind"] == "application/zip" and "password" not in str(e.details)
+
+
+@pytest.mark.django_db
+def test_jpeg_analysis(client_for):
+    c = client_for("operator")
+    r = c.post("/api/v1/tools/jpeg", {"file": upload(_jpeg_with_gps(), "p.jpg", "image/jpeg")},
+               format="multipart")
+    assert r.status_code == 200, r.content
+    body = r.json()
+    assert body["estimated_quality"] == 75 and body["quality_exact"] is True
+    assert any(s["label"] == "EXIF metadata" for s in body["segments"])
+    r = c.post("/api/v1/tools/jpeg", {"file": upload(png_bytes())}, format="multipart")
+    assert r.status_code == 415
+
+
+@pytest.mark.django_db
+def test_spectrogram(client_for):
+    c = client_for("investigator")
+    r = c.post("/api/v1/tools/spectrogram",
+               {"file": upload(_wav(), "a.wav", "audio/wav"), "fft_size": "512"},
+               format="multipart")
+    assert r.status_code == 200, r.content
+    body = r.json()
+    assert body["image"].startswith("data:image/png;base64,") and body["sample_rate"] == 8000
+    assert body["height"] == 257 and body["duration_s"] == 0.5
+    r = c.post("/api/v1/tools/spectrogram",
+               {"file": upload(_wav(), "a.wav", "audio/wav"), "fft_size": "333"},
+               format="multipart")
+    assert r.status_code == 400
+    assert client_for("auditor").post("/api/v1/tools/profile", {"file": upload(_zip())},
+                                      format="multipart").status_code == 403

@@ -16,3 +16,15 @@ describe('forensic tools helpers', () => {
     expect(countZeroWidth('a​‌‍⁠b')).toBe(4);
   });
 });
+
+describe('inspect results helpers', () => {
+  it('maps entropy onto the plot area, clamped to 0..8', async () => {
+    const { entropyPath, hex } = await import('./inspect-results');
+    expect(entropyPath([])).toBe('');
+    const pts = entropyPath([0, 8, 12]).split(' ').map((p) => p.split(',').map(Number));
+    expect(pts.length).toBe(3);
+    expect(pts[0][1]).toBeGreaterThan(pts[1][1]);
+    expect(pts[2][1]).toBe(pts[1][1]);
+    expect(hex(255)).toBe('0x0000ff');
+  });
+});

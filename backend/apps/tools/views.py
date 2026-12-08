@@ -30,7 +30,7 @@ from apps.media_store.services import read_upload
 from apps.operations.models import Operation, OperationKind, OperationStatus
 from umbra.core.errors import UmbraError
 from umbra.core.types import ContentType
-from umbra.forensics import toolkit
+from umbra.forensics import jpeg, profile, spectrum, toolkit
 
 MAX_TEXT_MESSAGE = 16 * 1024
 
@@ -161,6 +161,48 @@ class DiffView(ToolView):
         _audit(request, "diff", a, an, path=hashlib.sha256(b).hexdigest()[:16])
         return Response({**{k: v for k, v in r.items() if k not in ("png", "mask_png")},
                          "image": _b64png(r["png"]), "mask": _b64png(r["mask_png"])})
+
+
+class ProfileView(ToolView):
+    """Content type, extension mismatch, entropy map and strings for any file."""
+
+    def post(self, request: Request) -> Response:
+        data, name = _upload(request)
+        r = profile.file_profile(data, name)
+        r["sha256"] = hashlib.sha256(data).hexdigest()
+        _audit(request, "profile", data, name, kind=r["type"]["mime"][:60],
+               count=r["strings"]["total"])
+        return Response(r)
+
+
+class JpegView(ToolView):
+    def post(self, request: Request) -> Response:
+        data, name = _upload(request)
+        try:
+            r = jpeg.analyse_jpeg(data)
+        except UmbraError as exc:
+            raise engine_problem(exc) from None
+        _audit(request, "jpeg", data, name)
+        return Response(r)
+
+
+class SpectrogramView(ToolView):
+    def post(self, request: Request) -> Response:
+        up = request.FILES.get("file")
+        data = read_upload(up, settings.UMBRA_MAX_SYNC_AUDIO_BYTES, "file")
+        name = (getattr(up, "name", "") or "")[:120]
+        try:
+            fft = int(request.POST.get("fft_size", 1024))
+        except (TypeError, ValueError):
+            raise ApiProblem("VALIDATION_ERROR", "Request validation failed",
+                             errors={"fft_size": ["Must be 256, 512, 1024 or 2048."]}) from None
+        try:
+            r = spectrum.spectrogram(data, fft, max_frames=settings.UMBRA_MAX_SYNC_AUDIO_FRAMES)
+        except UmbraError as exc:
+            raise engine_problem(exc) from None
+        _audit(request, "spectrogram", data, name, frames=r["frames"])
+        return Response({**{k: v for k, v in r.items() if k != "image"},
+                         "image": _b64png(r["image"])})
 
 
 # ---- Text steganography --------------------------------------------------------------------

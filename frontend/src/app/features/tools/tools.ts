@@ -2,15 +2,17 @@ import { DecimalPipe, KeyValuePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ApiService } from '../../core/api.service';
 import {
-  BitPlaneResult, DiffResult, ElaResult, HiddenFinding, HiddenResult, MetadataResult, Problem } from '../../core/models';
+  BitPlaneResult, DiffResult, ElaResult, HiddenFinding, HiddenResult, JpegResult, MetadataResult, Problem, ProfileResult,
+  SpectrumResult } from '../../core/models';
 import { blobProblem, toProblem } from '../../core/problem';
 import { filenameFrom, saveBlob } from '../../shared/download';
 import { Dropzone } from '../../shared/dropzone';
 import { bytes } from '../../shared/format';
 import { FileHashes, hashBytes } from '../../shared/hash';
 import { ProblemAlert } from '../../shared/problem-alert';
+import { JpegResultView, ProfileResultView, SpectrumResultView } from './inspect-results';
 
-export type ToolTab = 'metadata' | 'scrub' | 'ela' | 'bitplane' | 'hidden' | 'diff' | 'hashes';
+export type ToolTab = 'metadata' | 'scrub' | 'ela' | 'bitplane' | 'hidden' | 'profile' | 'jpeg' | 'spectrum' | 'diff' | 'hashes';
 
 export const TOOL_TABS: { id: ToolTab; label: string; blurb: string }[] = [
   { id: 'metadata', label: 'Metadata', blurb: 'EXIF, GPS, text chunks and XMP, with privacy findings.' },
@@ -18,6 +20,9 @@ export const TOOL_TABS: { id: ToolTab; label: string; blurb: string }[] = [
   { id: 'ela', label: 'ELA', blurb: 'Error level analysis: regions that recompress differently from their surroundings stand out.' },
   { id: 'bitplane', label: 'Bit planes', blurb: 'Render one bit of one channel. LSB embedding often shows as noise or a band in bit 0.' },
   { id: 'hidden', label: 'Hidden data', blurb: 'Find bytes appended after the end marker and embedded file signatures; carve them out.' },
+  { id: 'profile', label: 'File profile', blurb: 'Real file type from its content, extension mismatch, entropy map and printable strings. Any file.' },
+  { id: 'jpeg', label: 'JPEG', blurb: 'Quantization tables, estimated quality, chroma subsampling and segments: clues to which software last saved it.' },
+  { id: 'spectrum', label: 'Spectrogram', blurb: 'Frequency content of a WAV file over time. Images, tones and carriers hidden in audio show up here.' },
   { id: 'diff', label: 'Diff', blurb: 'Pixel-exact difference of two same-sized images, amplified so tiny changes are visible.' },
   { id: 'hashes', label: 'Hashes', blurb: 'MD5, SHA-1, SHA-256 and SHA-512 computed in your browser. The file is not uploaded.' },
 ];
@@ -27,10 +32,10 @@ const FINDING_CLS: Record<string, string> = { high: 'danger', medium: 'warn', in
 
 @Component({
   selector: 'app-tools',
-  imports: [DecimalPipe, KeyValuePipe, Dropzone, ProblemAlert],
+  imports: [DecimalPipe, KeyValuePipe, Dropzone, ProblemAlert, ProfileResultView, JpegResultView, SpectrumResultView],
   template: `
     <div class="panel-header"><div><h1>Forensic Tools</h1>
-      <div class="muted">Quick, single-file checks for images. Each result is an indication to review, not proof.
+      <div class="muted">Quick, single-file checks for images, audio and any other file. Each result is an indication to review, not proof.
         Uploads are analysed in memory, never stored, and every use is audited by file hash.</div></div></div>
 
     <div class="seg tabs" role="tablist" aria-label="Tool">
@@ -50,14 +55,20 @@ const FINDING_CLS: Record<string, string> = { high: 'danger', medium: 'warn', in
             <h3 class="top">Image B</h3>
             <app-dropzone label="Drop the suspect copy" accept="image/*" [maxBytes]="maxBytes" (fileChange)="fileB.set($event)" />
           } @else {
-            <h3>{{ tab() === 'hashes' ? 'File' : 'Image' }}</h3>
-            <app-dropzone [label]="tab() === 'hashes' ? 'Drop any file' : 'Drop an image'"
-                          [accept]="tab() === 'hashes' || tab() === 'hidden' ? null : 'image/*'"
-                          [maxBytes]="tab() === 'hashes' ? null : maxBytes" (fileChange)="pick($event)" />
+            <h3>{{ inputLabel() }}</h3>
+            <app-dropzone [label]="'Drop ' + (inputLabel() === 'Image' ? 'an image' : inputLabel() === 'Audio' ? 'a WAV file' : 'any file')"
+                          [accept]="acceptFor()"
+                          [maxBytes]="tab() === 'hashes' ? null : tab() === 'spectrum' ? maxAudioBytes : maxBytes" (fileChange)="pick($event)" />
           }
           @if (tab() === 'ela') {
             <label class="field top">Resave quality ({{ quality() }})
               <input type="range" min="50" max="99" [value]="quality()" (input)="quality.set(+$any($event.target).value)" /></label>
+          }
+          @if (tab() === 'spectrum') {
+            <label class="field top">Frequency resolution
+              <select [value]="fftSize()" (change)="fftSize.set(+$any($event.target).value)" aria-label="FFT size">
+                @for (n of [256, 512, 1024, 2048]; track n) { <option [value]="n">FFT {{ n }}{{ n === 1024 ? ' (default)' : '' }}</option> }
+              </select></label>
           }
           @if (tab() === 'bitplane') {
             <div class="row top">
@@ -175,6 +186,18 @@ const FINDING_CLS: Record<string, string> = { high: 'danger', medium: 'warn', in
               </div>
             } @else { <div class="panel empty muted">Accepts any file; image formats get structural end-of-file checks.</div> }
           }
+          @case ('profile') {
+            @if (profile(); as p) { <app-profile-result [result]="p" /> }
+            @else { <div class="panel empty muted">Accepts any file up to 40 MB. Nothing is opened or executed.</div> }
+          }
+          @case ('jpeg') {
+            @if (jpegInfo(); as j) { <app-jpeg-result [result]="j" /> }
+            @else { <div class="panel empty muted">Reads the JPEG's marker structure only; pixels are not decoded.</div> }
+          }
+          @case ('spectrum') {
+            @if (spectrum(); as s) { <app-spectrum-result [result]="s" /> }
+            @else { <div class="panel empty muted">PCM WAV, up to 10 minutes. The channels are mixed to mono.</div> }
+          }
           @case ('diff') {
             @if (diff(); as d) {
               <div class="panel">
@@ -239,7 +262,8 @@ export class Tools {
   private readonly api = inject(ApiService);
   readonly tabs = TOOL_TABS;
   readonly hashKeys: (keyof FileHashes)[] = ['md5', 'sha1', 'sha256', 'sha512'];
-  readonly maxBytes = 50 * 1024 * 1024;
+  readonly maxBytes = 40 * 1024 * 1024;
+  readonly maxAudioBytes = 128 * 1024 * 1024;
   readonly bytes = bytes;
   readonly save = saveBlob;
 
@@ -261,6 +285,10 @@ export class Tools {
   readonly plane = signal<BitPlaneResult | null>(null);
   readonly hidden = signal<HiddenResult | null>(null);
   readonly diff = signal<DiffResult | null>(null);
+  readonly profile = signal<ProfileResult | null>(null);
+  readonly jpegInfo = signal<JpegResult | null>(null);
+  readonly spectrum = signal<SpectrumResult | null>(null);
+  readonly fftSize = signal(1024);
   readonly hashes = signal<FileHashes | null>(null);
   readonly hashName = signal('');
   readonly hashSize = signal(0);
@@ -269,7 +297,16 @@ export class Tools {
   blurb(): string { return TOOL_TABS.find((t) => t.id === this.tab())!.blurb; }
   actionLabel(): string {
     return { metadata: 'Inspect', scrub: 'Scrub & download', ela: 'Run ELA', bitplane: 'Render plane',
-      hidden: 'Scan', diff: 'Compare', hashes: 'Compute hashes' }[this.tab()];
+      hidden: 'Scan', profile: 'Profile file', jpeg: 'Analyse JPEG', spectrum: 'Render spectrogram', diff: 'Compare',
+      hashes: 'Compute hashes' }[this.tab()];
+  }
+  inputLabel(): 'Image' | 'Audio' | 'File' {
+    const t = this.tab();
+    return t === 'spectrum' ? 'Audio' : t === 'hashes' || t === 'hidden' || t === 'profile' ? 'File' : 'Image';
+  }
+  acceptFor(): string | null {
+    const t = this.tab();
+    return t === 'spectrum' ? '.wav,audio/wav,audio/x-wav' : t === 'jpeg' ? '.jpg,.jpeg,image/jpeg' : this.inputLabel() === 'File' ? null : 'image/*';
   }
   ready(): boolean { return this.tab() === 'diff' ? !!this.fileA() && !!this.fileB() : !!this.file(); }
 
@@ -333,6 +370,12 @@ export class Tools {
         this.plane.set(v);
         this.channels.set(v.channels);
       }));
+    } else if (t === 'profile') this.api.tool<ProfileResult>('profile', this.form()).subscribe(this.done((v) => this.profile.set(v)));
+    else if (t === 'jpeg') this.api.tool<JpegResult>('jpeg', this.form()).subscribe(this.done((v) => this.jpegInfo.set(v)));
+    else if (t === 'spectrum') {
+      const fd = this.form();
+      fd.append('fft_size', String(this.fftSize()));
+      this.api.tool<SpectrumResult>('spectrogram', fd).subscribe(this.done((v) => this.spectrum.set(v)));
     } else if (t === 'hidden') this.api.tool<HiddenResult>('hidden', this.form()).subscribe(this.done((v) => this.hidden.set(v)));
     else if (t === 'diff') {
       const fd = new FormData();

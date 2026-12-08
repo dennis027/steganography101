@@ -67,7 +67,7 @@ def main() -> None:
         try:
             login(page, "investigator")
             nav = page.get_by_role("navigation", name="Modules")
-            expect(nav.get_by_role("link", name="Steganalysis")).to_be_visible()
+            expect(nav.get_by_role("link", name="Steganalysis", exact=True)).to_be_visible()
             v_clean = analyse(page, clean)
             page.screenshot(path=str(OUT / "p6-01-clean.png"), full_page=True)
             assert v_clean in ("NO EVIDENCE", "WEAK"), v_clean

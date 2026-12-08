@@ -25,7 +25,7 @@ evidence and reports.
 | 12 | Hardening: CSP, retention sweeper, least-privilege DB role, mypy, security probe, perf baseline | ✅ [report](docs/phases/phase-12.md) |
 | F | Feature pack: forensic tools, text stego, batch analysis, 2FA, API tokens, exports, search, notifications, landing page | ✅ [report](docs/phases/features-pack.md) |
 | F2 | Feature pack 2: file profile, JPEG analysis, spectrogram, hash sets, case tasks, discussion, timeline, export bundle, sign-in alerts, system health | ✅ [report](docs/phases/features-pack-2.md) |
-| 13 | Deployment, backups, demo data, user guide | Planned |
+| 13 | Deployment, backups, demo data, user guide | 🚧 Hosted deployment ready: [GitHub Pages + Render](docs/deployment.md); user guide planned |
 
 Features that are not built yet appear in the UI with a **Planned** label and are never simulated.
 
@@ -41,6 +41,10 @@ Tests: `make test-engine`, `make test-backend`, `docker compose exec frontend np
 
 The engine also works standalone: `pip install -e engine && umbra --help` (PNG/BMP and WAV covers)
 (`algorithms`, `capacity`, `embed`, `extract`, `compare`).
+
+## Deployment
+
+The frontend deploys to GitHub Pages (`.github/workflows/deploy-frontend.yml`). The API, background jobs, PostgreSQL and Redis deploy to Render from the `render.yaml` Blueprint. See [docs/deployment.md](docs/deployment.md) for the steps, costs and limits.
 
 ## Documentation
 

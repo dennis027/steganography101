@@ -5,6 +5,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Problem, TextEmbedResult, TextExtractResult } from '../../core/models';
 import { toProblem } from '../../core/problem';
+import { PasswordTools } from '../../shared/password-tools';
 import { ProblemAlert } from '../../shared/problem-alert';
 
 /** Zero-width characters used by text.zerowidth.v1 (and by most other tools of this kind). */
@@ -16,7 +17,7 @@ export function countZeroWidth(s: string): number {
 
 @Component({
   selector: 'app-text-stego',
-  imports: [DecimalPipe, RouterLink, ProblemAlert],
+  imports: [DecimalPipe, RouterLink, ProblemAlert, PasswordTools],
   template: `
     <div class="panel-header"><div><h1>Text Steganography</h1>
       <div class="muted">Hide an encrypted message in ordinary text as invisible zero-width characters. The text reads
@@ -39,7 +40,8 @@ export function countZeroWidth(s: string): number {
           <label class="field">Secret message
             <textarea rows="4" [value]="message()" (input)="message.set($any($event.target).value)" data-testid="message"></textarea></label>
           <label class="field">Password (recommended)
-            <input type="password" autocomplete="new-password" [value]="password()" (input)="password.set($any($event.target).value)" /></label>
+            <input [type]="showPw() ? 'text' : 'password'" autocomplete="new-password" [value]="password()" (input)="password.set($any($event.target).value)" /></label>
+          <app-password-tools [value]="password()" (generated)="password.set($event); showPw.set(true)" />
           @if (!password()) { <div class="alert warn small">Without a password the message is only hidden, not encrypted:
             anyone with an extractor can read it.</div> }
           <button class="btn primary" (click)="embed()" [disabled]="!cover().trim() || !message() || busy()" data-testid="hide">
@@ -110,6 +112,7 @@ export class TextStego {
   readonly cover = signal('');
   readonly message = signal('');
   readonly password = signal('');
+  readonly showPw = signal(false);
   readonly suspect = signal('');
   readonly zwCount = computed(() => countZeroWidth(this.suspect()));
   readonly busy = signal(false);

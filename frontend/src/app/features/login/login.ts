@@ -1,4 +1,4 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -15,15 +15,27 @@ import { ProblemAlert } from '../../shared/problem-alert';
         <div class="brand"><span class="logo" aria-hidden="true">U</span>
           <div><strong>Umbra</strong><div class="muted small">Steganography · Steganalysis · Media Forensics</div></div>
         </div>
-        <h1 class="welcome">Sign in</h1>
-        @if (expired()) { <div class="alert info small">Your session expired. Please sign in again.</div> }
-        <label class="field">Username
-          <input type="text" name="username" [(ngModel)]="username" autocomplete="username" required autofocus /></label>
-        <label class="field">Password
-          <input type="password" name="password" [(ngModel)]="password" autocomplete="current-password" required /></label>
-        <app-problem [problem]="problem()" />
-        <button class="btn primary" type="submit" [disabled]="busy() || !username || !password">
-          {{ busy() ? 'Signing in…' : 'Sign in' }}</button>
+        @if (!mfa()) {
+          <h1 class="welcome">Sign in</h1>
+          @if (expired()) { <div class="alert info small">Your session expired. Please sign in again.</div> }
+          <label class="field">Username
+            <input type="text" name="username" [(ngModel)]="username" autocomplete="username" required autofocus /></label>
+          <label class="field">Password
+            <input type="password" name="password" [(ngModel)]="password" autocomplete="current-password" required /></label>
+          <app-problem [problem]="problem()" />
+          <button class="btn primary" type="submit" [disabled]="busy() || !username || !password">
+            {{ busy() ? 'Signing in…' : 'Sign in' }}</button>
+        } @else {
+          <h1 class="welcome">Two-step verification</h1>
+          <p class="muted small">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+          <label class="field">Verification code
+            <input #codeBox type="text" name="code" [(ngModel)]="code" autocomplete="one-time-code" inputmode="text"
+                   maxlength="16" required class="code" /></label>
+          <app-problem [problem]="problem()" />
+          <button class="btn primary" type="submit" [disabled]="busy() || code.trim().length < 6">
+            {{ busy() ? 'Verifying…' : 'Verify' }}</button>
+          <button class="btn outline" type="button" (click)="restart()">Use a different account</button>
+        }
         <p class="muted small notice">Authorised users only. All activity is recorded in a tamper-evident audit log.</p>
       </form>
     </div>
@@ -38,6 +50,7 @@ import { ProblemAlert } from '../../shared/problem-alert';
     .brand strong { font-size: 20px; }
     .welcome { font-size: 20px; margin: 4px 0 0; }
     .notice { margin: 0; }
+    .code { font-family: var(--font-mono); font-size: 20px; letter-spacing: .25em; text-align: center; }
   `,
 })
 export class Login {
@@ -51,16 +64,37 @@ export class Login {
   protected readonly busy = signal(false);
   protected readonly problem = signal<Problem | null>(null);
 
+  protected code = '';
+  protected readonly mfa = signal(false);
+  private readonly codeBox = viewChild<ElementRef<HTMLInputElement>>('codeBox');
+
+  protected restart(): void {
+    this.mfa.set(false);
+    this.code = '';
+    this.password = '';
+    this.problem.set(null);
+  }
+
   protected async submit(): Promise<void> {
     this.busy.set(true);
     this.problem.set(null);
     try {
-      await this.auth.login(this.username, this.password);
+      if (this.mfa()) {
+        await this.auth.verify(this.code.trim());
+      } else if ((await this.auth.login(this.username, this.password)) === 'mfa') {
+        this.password = '';
+        this.mfa.set(true);
+        setTimeout(() => this.codeBox()?.nativeElement.focus());
+        return;
+      }
       this.password = '';
+      this.code = '';
       const next = this.next();
       await this.router.navigateByUrl(next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
     } catch (e) {
-      this.problem.set(toProblem(e));
+      const p = toProblem(e);
+      if (p.code === 'MFA_EXPIRED') this.restart();
+      this.problem.set(p);
     } finally {
       this.busy.set(false);
     }

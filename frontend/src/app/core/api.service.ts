@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 import {
   AlgorithmInfo, AuditEntry, CaseDetail, CaseMember, CaseReport, CaseRole, CaseStatus, CaseSummary, ChainVerification, CompareResponse,
   CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
-  TextEmbedResult, TextExtractResult, AppNotification, SearchHit } from './models';
+  TextEmbedResult, TextExtractResult, AppNotification, SearchHit,
+  UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo } from './models';
 
 const API = '/api/v1';
 
@@ -15,8 +16,11 @@ export class ApiService {
   csrf(): Observable<{ csrfToken: string }> {
     return this.http.get<{ csrfToken: string }>(`${API}/auth/csrf`);
   }
-  login(username: string, password: string): Observable<User> {
-    return this.http.post<User>(`${API}/auth/login`, { username, password });
+  login(username: string, password: string): Observable<User | { mfa_required: true }> {
+    return this.http.post<User | { mfa_required: true }>(`${API}/auth/login`, { username, password });
+  }
+  loginVerify(code: string): Observable<User> {
+    return this.http.post<User>(`${API}/auth/login/verify`, { code });
   }
   logout(): Observable<void> {
     return this.http.post<void>(`${API}/auth/logout`, {});
@@ -87,6 +91,50 @@ export class ApiService {
   }
   search(q: string): Observable<{ query: string; results: SearchHit[] }> {
     return this.http.get<{ query: string; results: SearchHit[] }>(`${API}/search`, { params: { q } });
+  }
+
+  // ---- My account ----
+  updateProfile(body: { full_name?: string; email?: string }): Observable<User> {
+    return this.http.patch<User>(`${API}/auth/me`, body);
+  }
+  changePassword(current_password: string, new_password: string): Observable<void> {
+    return this.http.post<void>(`${API}/auth/password`, { current_password, new_password });
+  }
+  sessions(): Observable<{ results: UserSessionInfo[] }> {
+    return this.http.get<{ results: UserSessionInfo[] }>(`${API}/auth/sessions`);
+  }
+  revokeSession(id: number): Observable<void> {
+    return this.http.delete<void>(`${API}/auth/sessions/${id}`);
+  }
+  revokeOtherSessions(): Observable<{ revoked: number }> {
+    return this.http.post<{ revoked: number }>(`${API}/auth/sessions/revoke-others`, {});
+  }
+  twoFactor(): Observable<TwoFactorStatus> {
+    return this.http.get<TwoFactorStatus>(`${API}/auth/2fa`);
+  }
+  twoFactorSetup(): Observable<TwoFactorSetup> {
+    return this.http.post<TwoFactorSetup>(`${API}/auth/2fa/setup`, {});
+  }
+  twoFactorConfirm(code: string): Observable<TwoFactorStatus> {
+    return this.http.post<TwoFactorStatus>(`${API}/auth/2fa/confirm`, { code });
+  }
+  twoFactorDisable(password: string, code: string): Observable<TwoFactorStatus> {
+    return this.http.post<TwoFactorStatus>(`${API}/auth/2fa/disable`, { password, code });
+  }
+  recoveryCodes(code: string): Observable<TwoFactorStatus> {
+    return this.http.post<TwoFactorStatus>(`${API}/auth/2fa/recovery-codes`, { code });
+  }
+  tokens(): Observable<{ results: ApiTokenInfo[]; expiry_days: number[] }> {
+    return this.http.get<{ results: ApiTokenInfo[]; expiry_days: number[] }>(`${API}/auth/tokens`);
+  }
+  createToken(name: string, expires_in_days: number): Observable<ApiTokenInfo> {
+    return this.http.post<ApiTokenInfo>(`${API}/auth/tokens`, { name, expires_in_days });
+  }
+  revokeToken(id: string): Observable<ApiTokenInfo> {
+    return this.http.delete<ApiTokenInfo>(`${API}/auth/tokens/${id}`);
+  }
+  resetTwoFactor(userId: string): Observable<AdminUser> {
+    return this.http.post<AdminUser>(`${API}/admin/users/${userId}/reset-2fa`, {});
   }
 
   // ---- Notifications ----

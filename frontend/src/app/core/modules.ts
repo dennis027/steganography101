@@ -17,6 +17,8 @@ export interface ModuleDef {
 export const MODULES: ModuleDef[] = [
   { path: 'dashboard', label: 'Dashboard', group: 'Overview', status: 'available', phase: '3.5', roles: 'any',
     description: 'Activity, failures, analysis outcomes and case figures, computed from records.', icon: 'dashboard' },
+  { path: 'account', label: 'My Account', group: 'Overview', status: 'available', phase: 'F', roles: 'any',
+    description: 'Profile, password, two-factor sign-in, active sessions and personal API tokens.', icon: 'user' },
   { path: 'stego/embed', label: 'Image Steganography', group: 'Steganography', status: 'available', phase: '1–3',
     roles: ['OPERATOR'], description: 'Hide encrypted text or files in PNG/BMP images: LSB, keyed, adaptive, DCT and DWT methods.', icon: 'image' },
   { path: 'stego/extract', label: 'Image Extraction', group: 'Steganography', status: 'available', phase: '1–3',

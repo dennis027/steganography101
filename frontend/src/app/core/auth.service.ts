@@ -38,9 +38,17 @@ export class AuthService {
     }
   }
 
-  async login(username: string, password: string): Promise<void> {
+  /** Returns 'mfa' when the password was accepted and a second-factor code is needed. */
+  async login(username: string, password: string): Promise<'ok' | 'mfa'> {
     await firstValueFrom(this.api.csrf());
-    this.user.set(await firstValueFrom(this.api.login(username, password)));
+    const r = await firstValueFrom(this.api.login(username, password));
+    if ('mfa_required' in r) return 'mfa';
+    this.user.set(r);
+    return 'ok';
+  }
+
+  async verify(code: string): Promise<void> {
+    this.user.set(await firstValueFrom(this.api.loginVerify(code)));
   }
 
   async logout(): Promise<void> {

@@ -8,6 +8,7 @@ import { AlgorithmInfo, CapacityReport, EmbedResponse, Problem } from '../../cor
 import { toProblem } from '../../core/problem';
 import { CapacityMeter } from '../../shared/capacity-meter';
 import { CompareSlider } from '../../shared/compare-slider';
+import { PasswordTools } from '../../shared/password-tools';
 import { Dropzone } from '../../shared/dropzone';
 import { ProblemAlert } from '../../shared/problem-alert';
 import { bytes } from '../../shared/format';
@@ -18,22 +19,9 @@ import { ParsedWav, parseWav } from '../../shared/wav';
 
 type Mode = 'text' | 'file';
 
-function strength(pw: string): { label: string; cls: string } {
-  if (!pw) return { label: '', cls: '' };
-  let classes = 0;
-  if (/[a-z]/.test(pw)) classes++;
-  if (/[A-Z]/.test(pw)) classes++;
-  if (/[0-9]/.test(pw)) classes++;
-  if (/[^A-Za-z0-9]/.test(pw)) classes++;
-  const score = pw.length * (1 + classes / 2);
-  if (score < 20) return { label: 'Weak', cls: 'danger' };
-  if (score < 40) return { label: 'Fair', cls: 'warn' };
-  return { label: 'Strong', cls: 'ok' };
-}
-
 @Component({
   selector: 'app-embed',
-  imports: [FormsModule, DecimalPipe, RouterLink, Dropzone, CapacityMeter, CompareSlider, ProblemAlert, Waveform],
+  imports: [FormsModule, DecimalPipe, RouterLink, Dropzone, CapacityMeter, CompareSlider, ProblemAlert, Waveform, PasswordTools],
   template: `
     <div class="panel-header">
       <div><h1>{{ ui.title }}</h1>
@@ -114,14 +102,15 @@ function strength(pw: string): { label: string; cls: string } {
           @if (encrypt() || profile() === 'stealth') {
             <div class="grid-2 top">
               <label class="field">Password
-                <input type="password" [ngModel]="password()" (ngModelChange)="password.set($event)" name="pw"
+                <input [type]="showPw() ? 'text' : 'password'" [ngModel]="password()" (ngModelChange)="password.set($event)" name="pw"
                        autocomplete="new-password" /></label>
               <label class="field">Confirm password
-                <input type="password" [ngModel]="confirm()" (ngModelChange)="confirm.set($event)" name="pw2"
+                <input [type]="showPw() ? 'text' : 'password'" [ngModel]="confirm()" (ngModelChange)="confirm.set($event)" name="pw2"
                        autocomplete="new-password" /></label>
             </div>
+            <div class="top"><app-password-tools [value]="password()"
+                 (generated)="password.set($event); confirm.set($event); showPw.set(true)" /></div>
             <div class="row small top">
-              @if (pwStrength().label) { <span class="badge {{ pwStrength().cls }}">{{ pwStrength().label }} (estimate)</span> }
               @if (confirm() && confirm() !== password()) { <span class="badge danger">Passwords differ</span> }
               <span class="muted">The password is never stored. Without it, the payload cannot be recovered.</span>
             </div>
@@ -248,6 +237,7 @@ export class Embed implements OnDestroy {
   protected readonly payloadFile = signal<File | null>(null);
   protected readonly encrypt = signal(true);
   protected readonly password = signal('');
+  protected readonly showPw = signal(false);
   protected readonly confirm = signal('');
   protected readonly profile = signal<'marked' | 'stealth'>('marked');
   protected readonly compress = signal(true);
@@ -271,7 +261,6 @@ export class Embed implements OnDestroy {
     this.mode() === 'text' ? new TextEncoder().encode(this.text()).length : (this.payloadFile()?.size ?? 0));
   protected readonly eccLocked = computed(() => this.profile() === 'stealth' || !!this.selectedAlgo()?.requires_password);
   protected readonly needsPassword = computed(() => this.encrypt() || this.profile() === 'stealth');
-  protected readonly pwStrength = computed(() => strength(this.password()));
   protected readonly canEmbed = computed(() => {
     if (!this.cover()) return false;
     if (this.mode() === 'file' && !this.payloadFile()) return false;

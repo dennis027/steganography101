@@ -69,7 +69,8 @@ type Tab = 'users' | 'system';
                   </td>
                   <td>@if (!u.is_active) { <span class="badge planned">Inactive</span> }
                       @else if (u.locked) { <span class="badge warn">Locked</span> }
-                      @else { <span class="badge ok">Active</span> }</td>
+                      @else { <span class="badge ok">Active</span> }
+                      @if (u.two_factor) { <span class="badge info" title="Two-factor authentication on">2FA</span> }</td>
                   <td class="small nowrap">{{ u.last_login ? (u.last_login | date:'yyyy-MM-dd HH:mm') : 'never' }}</td>
                   <td class="actions">
                     @if (resetting() === u.id) {
@@ -81,6 +82,9 @@ type Tab = 'users' | 'system';
                     } @else {
                       <button class="btn ghost small" type="button" (click)="editRoles(u)">Roles</button>
                       <button class="btn ghost small" type="button" (click)="resetting.set(u.id); newPw = ''">Password</button>
+                      @if (u.two_factor) {
+                        <button class="btn ghost small" type="button" (click)="resetTwoFactor(u)" [disabled]="busy()">Reset 2FA</button>
+                      }
                       <button class="btn ghost small" type="button" (click)="setActive(u, !u.is_active)" [disabled]="busy()">
                         {{ u.is_active ? 'Deactivate' : 'Reactivate' }}</button>
                     }
@@ -231,6 +235,14 @@ export class Settings {
   setActive(u: AdminUser, active: boolean): void {
     this.run(this.api.updateUser(u.id, { is_active: active }),
       () => this.notice.set(`${u.username} ${active ? 'reactivated' : 'deactivated'}.`));
+  }
+
+  resetTwoFactor(u: AdminUser): void {
+    if (!confirm(`Remove ${u.username}'s second factor? They will sign in with their password only until they enrol again.`)) return;
+    this.run(this.api.resetTwoFactor(u.id), () => {
+      this.load();
+      this.notice.set(`Two-factor removed for ${u.username}.`);
+    });
   }
 
   reset(u: AdminUser): void {

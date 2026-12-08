@@ -8,6 +8,7 @@ export interface User {
   full_name: string;
   email: string;
   roles: Role[];
+  two_factor?: boolean;
 }
 
 export interface Problem {
@@ -316,7 +317,7 @@ export interface DashboardData {
 }
 export interface AdminUser {
   id: string; username: string; full_name: string; email: string; roles: Role[]; is_active: boolean;
-  last_login: string | null; date_joined: string; locked: boolean;
+  last_login: string | null; date_joined: string; locked: boolean; two_factor?: boolean;
 }
 export interface SystemInfo {
   engine_version: string; algorithms: number; ffmpeg: boolean;
@@ -356,3 +357,11 @@ export interface AppNotification {
 }
 
 export interface SearchHit { type: 'case' | 'evidence' | 'operation'; id: string; title: string; subtitle: string; link: string }
+
+export interface UserSessionInfo { id: number; created_at: string; last_seen_at: string; ip: string | null;
+  user_agent: string; current: boolean }
+export interface TwoFactorStatus { enabled: boolean; confirmed_at: string | null; recovery_codes_left: number;
+  recovery_codes?: string[] }
+export interface TwoFactorSetup { secret: string; otpauth_uri: string; issuer: string; digits: number; period: number }
+export interface ApiTokenInfo { id: string; name: string; prefix: string; created_at: string; expires_at: string;
+  last_used_at: string | null; revoked_at: string | null; state: 'active' | 'expired' | 'revoked'; token?: string }

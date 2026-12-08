@@ -65,11 +65,11 @@ const PARENT: Record<string, string> = { evidence: 'cases' };
             <app-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
           </button>
           @if (auth.user(); as u) {
-            <div class="user">
+            <a class="user" routerLink="/account" title="My Account">
               <span class="avatar" aria-hidden="true">{{ initials() }}</span>
               <span class="who"><strong>{{ u.full_name || u.username }}</strong>
                 <span>{{ roleText() }}</span></span>
-            </div>
+            </a>
             <button class="btn icon" type="button" (click)="auth.logout()" aria-label="Sign out" title="Sign out">
               <app-icon name="logout" />
             </button>
@@ -150,7 +150,9 @@ const PARENT: Record<string, string> = { evidence: 'cases' };
     .search:hover { border-color: var(--line-strong); }
     .search span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     kbd { font: 500 11px var(--font-ui); color: var(--text-2); border: 1px solid var(--line-strong); border-radius: 5px; padding: 2px 6px; }
-    .user { display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; border: 1px solid var(--line); border-radius: 999px; }
+    .user { display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; border: 1px solid var(--line); border-radius: 999px;
+      color: var(--text-0); text-decoration: none; }
+    .user:hover { border-color: var(--line-strong); text-decoration: none; }
     .who { display: flex; flex-direction: column; line-height: 1.2; }
     .who strong { font-size: 13.5px; }
     .who span { font-size: 11.5px; color: var(--text-2); }

@@ -57,6 +57,7 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cases/case-detail').then((m) => m.CaseDetailPage) },
       { path: 'evidence/:id', canActivate: [roleGuard('INVESTIGATOR', 'AUDITOR', 'ADMIN')],
         loadComponent: () => import('./features/cases/evidence-detail').then((m) => m.EvidenceDetailPage) },
+      { path: 'account', loadComponent: () => import('./features/account/account').then((m) => m.Account) },
       { path: 'operations', loadComponent: () => import('./features/operations/operations').then((m) => m.Operations) },
       { path: 'operations/:id', loadComponent: () => import('./features/operations/operations').then((m) => m.OperationDetail) },
       { path: 'audit', canActivate: [roleGuard('AUDITOR', 'ADMIN')],

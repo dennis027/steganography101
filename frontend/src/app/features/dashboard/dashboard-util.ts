@@ -10,7 +10,7 @@ export const KIND_LABEL: Record<string, string> = {
   BENCHMARK: 'Benchmark', ROBUSTNESS_TEST: 'Robustness matrix', ANALYZE_IMAGE: 'Image steganalysis',
   ANALYZE_AUDIO: 'Audio steganalysis', ML_CLASSIFY: 'ML classification', AUDIO_EMBED: 'Audio embed',
   AUDIO_EXTRACT: 'Audio extract', VIDEO_EMBED: 'Video embed', VIDEO_EXTRACT: 'Video extract',
-  REPORT_RENDER: 'Report rendering',
+  REPORT_RENDER: 'Report rendering', TEXT_EMBED: 'Text embed', TEXT_EXTRACT: 'Text extract', BATCH_SCAN: 'Batch scan',
 };
 
 /** Smallest "nice" axis maximum ≥ v (1, 2, 5 × 10^k), and its evenly spaced ticks. */

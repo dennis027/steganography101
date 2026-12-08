@@ -1,3 +1,4 @@
+import { copyText } from '../../core/clipboard';
 import { DatePipe } from '@angular/common';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -384,6 +385,6 @@ export class Account {
   }
 
   copy(text: string): void {
-    void navigator.clipboard?.writeText(text).then(() => this.notice.set('Copied to the clipboard.'));
+    void copyText(text).then((ok) => this.notice.set(ok ? 'Copied to the clipboard.' : 'Copying was blocked by the browser: select the text and press Ctrl+C.'));
   }
 }

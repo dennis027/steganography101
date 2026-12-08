@@ -115,6 +115,14 @@ def text_stego(page: Page) -> str:
     expect(stego).to_be_visible()
     value = stego.input_value()
     assert re.sub("[\u200b\u200c\u200d\u2060]", "", value) == "Thanks for the update, see you tomorrow."
+    # Plain-HTTP origin (no Clipboard API): Copy must still work, invisible characters included.
+    page.get_by_role("button", name="Copy to clipboard").click()
+    expect(page.get_by_role("button", name="Copied")).to_be_visible()
+    expect(page.get_by_test_id("copy-failed")).to_have_count(0)
+    page.get_by_test_id("cover").fill("")
+    page.get_by_test_id("cover").focus()
+    page.keyboard.press("Control+V")
+    assert page.get_by_test_id("cover").input_value() == value, "clipboard lost the zero-width characters"
     page.screenshot(path=str(OUT / "ft-05-text-embed.png"), full_page=True)
     page.get_by_role("button", name="Sign out").click()
     return value

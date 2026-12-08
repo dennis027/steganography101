@@ -1,3 +1,4 @@
+import { copyText } from '../../core/clipboard';
 import { DecimalPipe, KeyValuePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ApiService } from '../../core/api.service';
@@ -329,7 +330,7 @@ export class Tools {
     const want = this.expected().trim().toLowerCase();
     return this.hashKeys.find((k) => h[k] === want)?.toUpperCase() ?? null;
   }
-  copy(text: string): void { void navigator.clipboard?.writeText(text); }
+  copy(text: string): void { void copyText(text); }
 
   private form(): FormData {
     const fd = new FormData();

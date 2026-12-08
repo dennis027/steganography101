@@ -1,4 +1,5 @@
 import { DecimalPipe } from '@angular/common';
+import { copyText } from '../../core/clipboard';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -60,6 +61,10 @@ export function countZeroWidth(s: string): number {
               <button class="btn outline" (click)="download(r.stego_text)">Download .txt</button>
               <a class="small" [routerLink]="['/operations', r.operation_id]">Operation record</a>
             </div>
+            @if (copyFailed()) {
+              <div class="alert warn small" data-testid="copy-failed">This browser blocked clipboard access. Click in the
+                text above, press Ctrl+A then Ctrl+C, or use Download .txt.</div>
+            }
             <p class="muted small">Payload SHA-256 <span class="mono">{{ r.payload_sha256.slice(0, 16) }}…</span></p>
           } @else { <p class="muted empty">The result appears here. It looks identical to the cover text.</p> }
         </div>
@@ -117,6 +122,7 @@ export class TextStego {
   readonly zwCount = computed(() => countZeroWidth(this.suspect()));
   readonly busy = signal(false);
   readonly copied = signal(false);
+  readonly copyFailed = signal(false);
   readonly problem = signal<Problem | null>(null);
   readonly embedded = signal<TextEmbedResult | null>(null);
   readonly extracted = signal<TextExtractResult | null>(null);
@@ -125,6 +131,7 @@ export class TextStego {
     this.busy.set(true);
     this.problem.set(null);
     this.copied.set(false);
+    this.copyFailed.set(false);
     const body = { cover: this.cover(), message: this.message(), ...(this.password() ? { password: this.password() } : {}) };
     this.api.textEmbed(body).subscribe({
       next: (r) => { this.embedded.set(r); this.busy.set(false); },
@@ -144,7 +151,8 @@ export class TextStego {
   }
 
   copy(text: string): void {
-    void navigator.clipboard?.writeText(text).then(() => this.copied.set(true));
+    this.copyFailed.set(false);
+    void copyText(text).then((ok) => (ok ? this.copied.set(true) : this.copyFailed.set(true)));
   }
 
   download(text: string): void {

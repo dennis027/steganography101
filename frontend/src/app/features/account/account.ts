@@ -1,14 +1,15 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { ApiTokenInfo, Problem, TwoFactorSetup, TwoFactorStatus, UserSessionInfo } from '../../core/models';
+import { ApiTokenInfo, LoginDeviceInfo, Problem, SignInActivity, TwoFactorSetup, TwoFactorStatus, UserSessionInfo } from '../../core/models';
 import { toProblem } from '../../core/problem';
 import { PasswordTools } from '../../shared/password-tools';
 import { ProblemAlert } from '../../shared/problem-alert';
 
-type Tab = 'profile' | 'password' | '2fa' | 'sessions' | 'tokens';
+type Tab = 'profile' | 'password' | '2fa' | 'sessions' | 'activity' | 'tokens';
+const TABS: Tab[] = ['profile', 'password', '2fa', 'sessions', 'activity', 'tokens'];
 
 /** Group a base32 key in fours for reading aloud or typing into an authenticator. */
 export function groupKey(k: string): string {
@@ -132,6 +133,45 @@ export function describeAgent(ua: string): string {
             </tbody></table></div>
         </div>
       }
+      @case ('activity') {
+        @if (activity(); as a) {
+          @if (a.locked_until) {
+            <div class="alert danger small">Sign-in is locked until {{ a.locked_until | date:'medium' }} after repeated failures.</div>
+          }
+          <div class="grid-side top">
+            <div class="panel stack">
+              <h3>Known devices</h3>
+              <p class="muted small">A sign-in from a browser and network not listed here sends you an alert. Forget a device you no
+                longer use or do not recognise, then change your password.</p>
+              @for (d of a.devices; track d.id) {
+                <div class="device" data-testid="device">
+                  <div><strong>{{ d.label }}</strong>
+                    <div class="muted small">{{ d.network || 'unknown network' }} · last {{ d.last_ip }} · {{ d.sign_ins }} sign-in{{ d.sign_ins === 1 ? '' : 's' }}</div>
+                    <div class="muted small">first {{ d.first_seen_at | date:'mediumDate' }} · last {{ d.last_seen_at | date:'medium' }}</div></div>
+                  <button class="btn outline sm" (click)="forget(d)" [disabled]="busy()">Forget</button>
+                </div>
+              } @empty { <p class="muted small">No devices recorded yet.</p> }
+            </div>
+            <div class="panel">
+              <h3>Recent sign-in attempts</h3>
+              <div class="scroll"><table class="data" data-testid="signin-history">
+                <thead><tr><th>When</th><th>Result</th><th>Device</th><th>IP address</th><th>Method</th></tr></thead>
+                <tbody>
+                  @for (h of a.history; track $index) {
+                    <tr><td class="small">{{ h.at | date:'medium' }}</td>
+                      <td><span class="badge" [class.ok]="h.outcome === 'SUCCESS' && !h.step" [class.info]="!!h.step"
+                                [class.danger]="h.outcome !== 'SUCCESS'">{{ h.step ? 'code pending' : h.outcome.toLowerCase() }}</span>
+                        @if (h.reason) { <span class="muted small"> {{ h.reason.replace('_', ' ') }}</span> }</td>
+                      <td>{{ h.device }}</td><td class="mono small">{{ h.ip || '–' }}</td>
+                      <td class="small">{{ h.method === 'totp' ? 'authenticator' : h.method === 'recovery_code' ? 'recovery code' : (h.method || '–') }}</td></tr>
+                  } @empty { <tr><td colspan="5" class="muted">No sign-ins recorded.</td></tr> }
+                </tbody></table></div>
+              <p class="muted small">The last 50 attempts on this account, from the audit log. Failed attempts for an unknown
+                username are not linked to any account.</p>
+            </div>
+          </div>
+        } @else { <div class="panel muted top">Loading…</div> }
+      }
       @case ('tokens') {
         <div class="grid-side top">
           <form class="panel stack" (ngSubmit)="createToken()">
@@ -185,6 +225,7 @@ export function describeAgent(ua: string): string {
     .wrap { word-break: break-all; }
     .ua { max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sm { padding: 4px 10px; font-size: 12.5px; }
+    .device { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
   `,
 })
 export class Account {
@@ -192,7 +233,10 @@ export class Account {
   protected readonly auth = inject(AuthService);
   readonly tabs: { id: Tab; label: string }[] = [
     { id: 'profile', label: 'Profile' }, { id: 'password', label: 'Password' }, { id: '2fa', label: 'Two-factor' },
-    { id: 'sessions', label: 'Sessions' }, { id: 'tokens', label: 'API tokens' }];
+    { id: 'sessions', label: 'Sessions' }, { id: 'activity', label: 'Sign-in activity' }, { id: 'tokens', label: 'API tokens' }];
+  /** ?tab=… from notification links. */
+  readonly tabParam = input<string | undefined>(undefined, { alias: 'tab' });
+  readonly activity = signal<SignInActivity | null>(null);
   protected readonly groupKey = groupKey;
   protected readonly describeAgent = describeAgent;
 
@@ -222,6 +266,21 @@ export class Account {
 
   constructor() {
     this.api.twoFactor().subscribe((s) => this.tf.set(s));
+    effect(() => {
+      const t = this.tabParam();
+      if (t && (TABS as string[]).includes(t)) untracked(() => this.open(t as Tab));
+    });
+  }
+
+  loadActivity(): void {
+    this.api.signIns().subscribe({ next: (a) => this.activity.set(a), error: (e) => this.problem.set(toProblem(e)) });
+  }
+
+  forget(d: LoginDeviceInfo): void {
+    this.run(this.api.forgetDevice(d.id), () => {
+      this.notice.set(`Forgot ${d.label}. Its next sign-in will raise a new-device alert.`);
+      this.loadActivity();
+    });
   }
 
   open(t: Tab): void {
@@ -230,6 +289,7 @@ export class Account {
     this.problem.set(null);
     if (t === 'sessions') this.api.sessions().subscribe((r) => this.sessions.set(r.results));
     if (t === 'tokens') this.loadTokens();
+    if (t === 'activity') this.loadActivity();
     if (t === '2fa') this.api.twoFactor().subscribe((s) => this.tf.set(s));
   }
 

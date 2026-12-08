@@ -375,6 +375,12 @@ export interface SpectrumResult {
   peak_dbfs: number | null; rms_dbfs: number | null; dc_offset: number;
   bands: { label: string; from_hz: number; to_hz: number; share: number }[]; warnings: string[]; notes: string[];
 }
+export interface SignInRecord { at: string; outcome: 'SUCCESS' | 'FAILURE' | 'DENIED'; ip: string | null; device: string;
+  method: string | null; step: string | null; reason: string | null }
+export interface LoginDeviceInfo { id: number; label: string; network: string; last_ip: string | null; first_seen_at: string;
+  last_seen_at: string; sign_ins: number }
+export interface SignInActivity { history: SignInRecord[]; devices: LoginDeviceInfo[]; locked_until: string | null;
+  failed_login_count: number }
 export type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE';
 export type TaskPriority = 'LOW' | 'NORMAL' | 'HIGH';
 export interface PersonRef { username: string; display_name: string }

@@ -7,7 +7,7 @@ import {
   TextEmbedResult, TextExtractResult, AppNotification, SearchHit,
   UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo, BatchScan, EmbedPreset,
   HashSet, HashImportResult, HashEntryRow, EvidenceHashMatch, HashMatch,
-  CaseTask, CaseComment, PersonRef, TimelineEvent } from './models';
+  CaseTask, CaseComment, PersonRef, TimelineEvent, SignInActivity } from './models';
 
 const API = '/api/v1';
 
@@ -87,6 +87,12 @@ export class ApiService {
   }
 
   /** CSV exports (`/operations/export.csv`, `/audit/export.csv`, `/cases/{id}/evidence.csv`). */
+  signIns(): Observable<SignInActivity> {
+    return this.http.get<SignInActivity>(`${API}/auth/signins`);
+  }
+  forgetDevice(id: number): Observable<void> {
+    return this.http.delete<void>(`${API}/auth/devices/${id}`);
+  }
   caseTasks(caseId: string): Observable<{ results: CaseTask[] }> {
     return this.http.get<{ results: CaseTask[] }>(`${API}/cases/${caseId}/tasks`);
   }

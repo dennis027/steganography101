@@ -21,3 +21,11 @@ export function roleGuard(...roles: Role[]): CanActivateFn {
     return auth.hasRole(...roles) ? true : router.createUrlTree(['/forbidden']);
   };
 }
+
+/** The public landing page: signed-in users go straight to their dashboard. */
+export const landingGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.init();
+  return auth.isAuthenticated() ? router.createUrlTree(['/dashboard']) : true;
+};

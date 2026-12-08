@@ -58,7 +58,7 @@ def steps_for(user: Any) -> list[dict[str, Any]]:
             _audited(user, "case.create"))
         add("evidence", "Register evidence", "Fix a file's SHA-256 and start its chain of custody.", "/cases",
             _audited(user, "evidence.register"))
-        add("report", "Generate a report", "Produce a signed PDF/JSON report for a case.", "/cases",
+        add("report", "Generate a report", "Produce a hash-anchored PDF/JSON report for a case.", "/cases",
             _ops(user, OperationKind.REPORT_RENDER))
     if user.has_role(Role.AUDITOR, Role.ADMIN):
         add("verify-audit", "Verify the audit chain", "Check that no audit entry was altered or removed.",

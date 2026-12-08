@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink, Routes } from '@angular/router';
-import { authGuard, roleGuard } from './core/guards';
+import { authGuard, landingGuard, roleGuard } from './core/guards';
 import { MODULES } from './core/modules';
 
 @Component({
@@ -19,13 +19,14 @@ const planned = MODULES.filter((m) => m.status === 'planned').map((m) => ({
 }));
 
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', canActivate: [landingGuard],
+    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing) },
   { path: 'login', loadComponent: () => import('./features/login/login').then((m) => m.Login) },
   {
     path: '',
     loadComponent: () => import('./layout/shell').then((m) => m.Shell),
     canActivate: [authGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard) },
       { path: 'stego/embed', canActivate: [roleGuard('OPERATOR')],
         loadComponent: () => import('./features/stego-image/embed').then((m) => m.Embed) },

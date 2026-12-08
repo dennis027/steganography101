@@ -1,6 +1,6 @@
 import { Component, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { Problem } from '../../core/models';
 import { toProblem } from '../../core/problem';
@@ -8,7 +8,7 @@ import { ProblemAlert } from '../../shared/problem-alert';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, ProblemAlert],
+  imports: [FormsModule, ProblemAlert, RouterLink],
   template: `
     <div class="wrap">
       <form class="panel card" (ngSubmit)="submit()" autocomplete="on">
@@ -37,6 +37,7 @@ import { ProblemAlert } from '../../shared/problem-alert';
           <button class="btn outline" type="button" (click)="restart()">Use a different account</button>
         }
         <p class="muted small notice">Authorised users only. All activity is recorded in a tamper-evident audit log.</p>
+        <a routerLink="/" class="small home">← About Umbra</a>
       </form>
     </div>
   `,
@@ -50,6 +51,7 @@ import { ProblemAlert } from '../../shared/problem-alert';
     .brand strong { font-size: 20px; }
     .welcome { font-size: 20px; margin: 4px 0 0; }
     .notice { margin: 0; }
+    .home { align-self: center; }
     .code { font-family: var(--font-mono); font-size: 20px; letter-spacing: .25em; text-align: center; }
   `,
 })

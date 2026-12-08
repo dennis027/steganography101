@@ -1,0 +1,70 @@
+# Render Blueprint: PostgreSQL, Redis-compatible Key Value, and the Umbra API service.
+# The frontend is deployed separately to GitHub Pages (.github/workflows/deploy-frontend.yml).
+# Guide: docs/deployment.md
+
+databases:
+  - name: umbra-db
+    databaseName: umbra
+    user: umbra
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+    ipAllowList: []          # private network only: reachable from the API service, not the internet
+
+services:
+  - type: keyvalue
+    name: umbra-redis
+    plan: free
+    maxmemoryPolicy: noeviction   # Celery's queue must never be evicted
+    ipAllowList: []
+
+  - type: web
+    name: umbra-api
+    runtime: docker
+    plan: standard           # 2 GB RAM: API + worker + beat run in this one service
+    dockerfilePath: ./infra/docker/render.Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - backend/**
+        - engine/**
+        - infra/docker/render.Dockerfile
+        - infra/render/**
+      ignoredPaths:
+        - backend/tests/**
+        - engine/tests/**
+    disk:
+      name: umbra-store      # evidence originals and media; shared by API and worker
+      mountPath: /var/lib/umbra/store
+      sizeGB: 10
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: umbra-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: umbra-redis
+          property: connectionString
+      # The GitHub Pages origin, e.g. https://your-name.github.io (no path, no trailing slash).
+      - key: UMBRA_FRONTEND_ORIGINS
+        sync: false
+      # First administrator, created on the first start only. Use a strong password (12+ chars).
+      - key: UMBRA_ADMIN_USERNAME
+        sync: false
+      - key: UMBRA_ADMIN_PASSWORD
+        sync: false
+      - key: UMBRA_PROXY_HOPS
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: UMBRA_WORKER_CONCURRENCY
+        value: "1"
+      - key: UMBRA_LOG_LEVEL
+        value: INFO

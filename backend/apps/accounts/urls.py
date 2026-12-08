@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import account_views as acc
 from . import admin_views, views
+from .onboarding import OnboardingView
 
 urlpatterns = [
     path("csrf", views.CsrfView.as_view()),
@@ -9,6 +10,7 @@ urlpatterns = [
     path("login/verify", views.LoginVerifyView.as_view()),
     path("logout", views.LogoutView.as_view()),
     path("me", views.MeView.as_view()),
+    path("onboarding", OnboardingView.as_view()),
     path("password", views.PasswordChangeView.as_view()),
     path("sessions", acc.SessionsView.as_view()),
     path("sessions/revoke-others", acc.SessionsRevokeOthersView.as_view()),

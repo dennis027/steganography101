@@ -375,6 +375,17 @@ export interface SpectrumResult {
   peak_dbfs: number | null; rms_dbfs: number | null; dc_offset: number;
   bands: { label: string; from_hz: number; to_hz: number; share: number }[]; warnings: string[]; notes: string[];
 }
+export type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'DONE';
+export type TaskPriority = 'LOW' | 'NORMAL' | 'HIGH';
+export interface PersonRef { username: string; display_name: string }
+export interface CaseTask {
+  id: string; case_id: string; case_number: string; title: string; details: string; status: TaskStatus;
+  priority: TaskPriority; assignee: PersonRef | null; evidence: { id: string; evidence_number: string } | null;
+  due_date: string | null; created_by: PersonRef; created_at: string; updated_at: string; completed_at: string | null;
+  completed_by: PersonRef | null;
+}
+export interface CaseComment { id: string; author: PersonRef; body: string; mentions: string[]; created_at: string }
+export interface TimelineEvent { at: string; kind: string; title: string; actor: string | null; link: string; detail: string }
 export type HashSetCategory = 'KNOWN_BAD' | 'KNOWN_GOOD' | 'WATCH';
 export interface HashSet { id: string; name: string; description: string; category: HashSetCategory; active: boolean;
   entry_count: number; created_by: string; created_at: string; updated_at: string; can_edit: boolean }

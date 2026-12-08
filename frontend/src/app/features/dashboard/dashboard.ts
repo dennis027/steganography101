@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { DashboardData, KeyCount, Operation, Problem } from '../../core/models';
 import { toProblem } from '../../core/problem';
 import { GettingStarted } from './getting-started';
+import { MyTasks } from './my-tasks';
 import { Icon } from '../../shared/icon';
 import { ProblemAlert } from '../../shared/problem-alert';
 import { VERDICT_UI } from '../analysis/analysis-util';
@@ -16,7 +17,7 @@ const H = 200;
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, DatePipe, DecimalPipe, PercentPipe, Icon, ProblemAlert, GettingStarted],
+  imports: [RouterLink, DatePipe, DecimalPipe, PercentPipe, Icon, ProblemAlert, GettingStarted, MyTasks],
   template: `
     <div class="panel-header"><div><h1>Dashboard</h1>
       <div class="muted">Welcome, {{ auth.user()?.full_name || auth.user()?.username }}.
@@ -25,6 +26,7 @@ const H = 200;
           last {{ d.window_days }} days, computed {{ d.generated_at | date:'HH:mm:ss' }}.
         }</div></div></div>
     <app-getting-started />
+    <app-my-tasks />
     @if (problem(); as p) { <app-problem [problem]="p" /> }
 
     @if (d(); as d) {

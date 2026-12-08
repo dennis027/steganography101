@@ -6,7 +6,8 @@ import {
   CustodyEvent, EmbedResponse, EvidenceDetail, EvidenceItem, EvidenceOperation, ExtractResponse, Finding, ModelCard, Operation, Page, User, AdminUser, DashboardData, Role, SystemInfo,
   TextEmbedResult, TextExtractResult, AppNotification, SearchHit,
   UserSessionInfo, TwoFactorStatus, TwoFactorSetup, ApiTokenInfo, BatchScan, EmbedPreset,
-  HashSet, HashImportResult, HashEntryRow, EvidenceHashMatch, HashMatch } from './models';
+  HashSet, HashImportResult, HashEntryRow, EvidenceHashMatch, HashMatch,
+  CaseTask, CaseComment, PersonRef, TimelineEvent } from './models';
 
 const API = '/api/v1';
 
@@ -86,6 +87,34 @@ export class ApiService {
   }
 
   /** CSV exports (`/operations/export.csv`, `/audit/export.csv`, `/cases/{id}/evidence.csv`). */
+  caseTasks(caseId: string): Observable<{ results: CaseTask[] }> {
+    return this.http.get<{ results: CaseTask[] }>(`${API}/cases/${caseId}/tasks`);
+  }
+  createTask(caseId: string, body: Record<string, unknown>): Observable<CaseTask> {
+    return this.http.post<CaseTask>(`${API}/cases/${caseId}/tasks`, body);
+  }
+  updateTask(id: string, body: Record<string, unknown>): Observable<CaseTask> {
+    return this.http.patch<CaseTask>(`${API}/tasks/${id}`, body);
+  }
+  deleteTask(id: string): Observable<void> {
+    return this.http.delete<void>(`${API}/tasks/${id}`);
+  }
+  myTasks(): Observable<{ results: CaseTask[] }> {
+    return this.http.get<{ results: CaseTask[] }>(`${API}/tasks/mine`);
+  }
+  caseComments(caseId: string): Observable<{ results: CaseComment[]; members: PersonRef[]; can_post: boolean }> {
+    return this.http.get<{ results: CaseComment[]; members: PersonRef[]; can_post: boolean }>(`${API}/cases/${caseId}/comments`);
+  }
+  postComment(caseId: string, body: string): Observable<CaseComment> {
+    return this.http.post<CaseComment>(`${API}/cases/${caseId}/comments`, { body });
+  }
+  caseTimeline(caseId: string, kinds: string[] = []): Observable<{ results: TimelineEvent[]; kinds: string[] }> {
+    return this.http.get<{ results: TimelineEvent[]; kinds: string[] }>(`${API}/cases/${caseId}/timeline`,
+      { params: kinds.length ? { kinds: kinds.join(',') } : {} });
+  }
+  caseBundleUrl(caseId: string, originals: boolean): string {
+    return `${API}/cases/${caseId}/bundle.zip${originals ? '?originals=1' : ''}`;
+  }
   hashsets(): Observable<{ results: HashSet[] }> {
     return this.http.get<{ results: HashSet[] }>(`${API}/hashsets`);
   }

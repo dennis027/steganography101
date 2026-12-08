@@ -15,13 +15,17 @@ import { Dropzone } from '../../shared/dropzone';
 import { bytes, shortHash } from '../../shared/format';
 import { ProblemAlert } from '../../shared/problem-alert';
 import { VERDICT_UI } from '../analysis/analysis-util';
+import { CaseDiscussion } from './case-discussion';
+import { CaseTasks } from './case-tasks';
+import { CaseTimeline } from './case-timeline';
 import { KIND_UI, STATUS_UI, canManage, canWrite, findingThreads } from './cases-util';
 
-type Tab = 'evidence' | 'findings' | 'reports' | 'members';
+type Tab = 'evidence' | 'findings' | 'tasks' | 'discussion' | 'reports' | 'timeline' | 'members';
+const TABS: Tab[] = ['evidence', 'findings', 'tasks', 'discussion', 'reports', 'timeline', 'members'];
 
 @Component({
   selector: 'app-case-detail',
-  imports: [DatePipe, FormsModule, RouterLink, Dropzone, ProblemAlert, ExportButton],
+  imports: [DatePipe, FormsModule, RouterLink, Dropzone, ProblemAlert, ExportButton, CaseTasks, CaseDiscussion, CaseTimeline],
   template: `
     @if (c(); as c) {
       <div class="panel-header">
@@ -35,13 +39,21 @@ type Tab = 'evidence' | 'findings' | 'reports' | 'members';
             @else { <span class="badge planned">oversight · read-only</span> }
           </div>
         </div>
+        <div class="row">
+          <div class="bundle">
+            <a class="btn outline" [href]="api.caseBundleUrl(c.id, bundleOriginals())" download data-testid="case-bundle"
+               title="ZIP of the case record with a SHA256SUMS manifest">Export bundle</a>
+            @if (c.my_role) {
+              <label class="small muted"><input type="checkbox" [checked]="bundleOriginals()" (change)="bundleOriginals.set($any($event.target).checked)" />
+                include originals</label>
+            }
+          </div>
         @if (manage()) {
-          <div class="row">
             @if (c.status !== 'OPEN') { <button class="btn" (click)="setStatus('OPEN')">Reopen</button> }
             @if (c.status === 'OPEN') { <button class="btn" (click)="setStatus('ON_HOLD')">Put on hold</button> }
             @if (c.status !== 'CLOSED') { <button class="btn danger" (click)="setStatus('CLOSED')">Close case</button> }
-          </div>
         }
+        </div>
       </div>
       @if (c.description) { <p class="muted desc">{{ c.description }}</p> }
       @if (c.status === 'CLOSED') {
@@ -218,6 +230,15 @@ type Tab = 'evidence' | 'findings' | 'reports' | 'members';
         </div>
       }
 
+      @if (tab() === 'tasks') {
+        <app-case-tasks [caseId]="c.id" [writable]="write()" [manage]="manage()" [members]="members()" [evidence]="evidence()"
+                        (countChange)="openTasks.set($event)" />
+      }
+      @if (tab() === 'discussion') {
+        <app-case-discussion [caseId]="c.id" [writable]="c.status !== 'CLOSED'" (countChange)="commentCount.set($event)" />
+      }
+      @if (tab() === 'timeline') { <app-case-timeline [caseId]="c.id" /> }
+
       <!-- Members -->
       @if (tab() === 'members') {
         <div class="grid-side">
@@ -260,7 +281,9 @@ type Tab = 'evidence' | 'findings' | 'reports' | 'members';
     @else { <div class="muted">Loading…</div> }
   `,
   styles: `
-    .tabs { margin: 6px 0 14px; }
+    .tabs { margin: 6px 0 14px; flex-wrap: wrap; }
+    .bundle { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+    .bundle label { display: flex; gap: 5px; align-items: center; }
     .desc { white-space: pre-wrap; margin-top: 0; }
     .grid-side { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
     .span { grid-column: 1 / -1; }
@@ -282,8 +305,14 @@ export class CaseDetailPage {
   protected readonly kindUi = KIND_UI;
   protected readonly kinds: FindingKind[] = ['OBSERVED_FACT', 'ANALYST_INTERPRETATION', 'AUTOMATED_RESULT'];
   protected readonly tabs: { id: Tab; label: string }[] = [
-    { id: 'evidence', label: 'Evidence' }, { id: 'findings', label: 'Findings' },
-    { id: 'reports', label: 'Reports' }, { id: 'members', label: 'Members' }];
+    { id: 'evidence', label: 'Evidence' }, { id: 'findings', label: 'Findings' }, { id: 'tasks', label: 'Tasks' },
+    { id: 'discussion', label: 'Discussion' }, { id: 'reports', label: 'Reports' }, { id: 'timeline', label: 'Timeline' },
+    { id: 'members', label: 'Members' }];
+  /** ?tab=… from notification links. */
+  readonly tabParam = input<string | undefined>(undefined, { alias: 'tab' });
+  protected readonly openTasks = signal(0);
+  protected readonly commentCount = signal(0);
+  protected readonly bundleOriginals = signal(false);
   protected readonly fmtBytes = bytes;
   protected readonly short = shortHash;
 
@@ -326,11 +355,15 @@ export class CaseDetailPage {
 
   constructor() {
     effect(() => this.load(this.id()));
+    effect(() => {
+      const t = this.tabParam();
+      if (t && (TABS as string[]).includes(t)) this.tab.set(t as Tab);
+    });
   }
 
   count(t: Tab): string {
     const n = { evidence: this.evidence().length, findings: this.threads().length, reports: this.reports().length,
-      members: this.members().length }[t];
+      members: this.members().length, tasks: this.openTasks(), discussion: this.commentCount(), timeline: 0 }[t];
     return n ? String(n) : '';
   }
 
@@ -354,6 +387,8 @@ export class CaseDetailPage {
     this.api.caseOperations(id).subscribe((r) => this.ops.set(r.results));
     this.api.reports(id).subscribe((r) => this.reports.set(r.results));
     this.api.members(id).subscribe((r) => { this.members.set(r.members); this.candidates.set(r.candidates); });
+    this.api.caseTasks(id).subscribe((r) => this.openTasks.set(r.results.filter((t) => t.status !== 'DONE').length));
+    this.api.caseComments(id).subscribe((r) => this.commentCount.set(r.results.length));
   }
 
   setStatus(s: CaseStatus): void {

@@ -22,4 +22,7 @@ def run_analysis(operation_id: str) -> None:
     finally:
         from apps.notifications.services import operation_finished
 
+        from .batch import child_finished
+
+        child_finished(operation_id)
         operation_finished(operation_id)

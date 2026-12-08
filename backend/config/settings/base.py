@@ -131,6 +131,7 @@ UMBRA_MAX_PAYLOAD_BYTES = env_int("UMBRA_MAX_PAYLOAD_BYTES", 16 * 1024 * 1024)
 UMBRA_MAX_COMPARE_IMAGE_PIXELS = env_int("UMBRA_MAX_COMPARE_IMAGE_PIXELS", 4_000_000)
 UMBRA_MAX_COMPARE_PAYLOAD_BYTES = env_int("UMBRA_MAX_COMPARE_PAYLOAD_BYTES", 256 * 1024)
 UMBRA_MAX_AUDIO_BYTES = env_int("UMBRA_MAX_AUDIO_BYTES", 200 * 1024 * 1024)
+UMBRA_BATCH_MAX_FILES = env_int("UMBRA_BATCH_MAX_FILES", 50)
 UMBRA_MAX_EVIDENCE_BYTES = env_int("UMBRA_MAX_EVIDENCE_BYTES", 200 * 1024 * 1024)
 # Synchronous (password-bearing) audio requests: 10 minutes of 48 kHz audio.
 UMBRA_MAX_SYNC_AUDIO_BYTES = env_int("UMBRA_MAX_SYNC_AUDIO_BYTES", 128 * 1024 * 1024)
@@ -177,6 +178,7 @@ REST_FRAMEWORK = {
         "stego": os.environ.get("UMBRA_THROTTLE_STEGO", "30/min"),
         "analysis": os.environ.get("UMBRA_THROTTLE_ANALYSIS", "30/min"),
         "search": os.environ.get("UMBRA_THROTTLE_SEARCH", "120/min"),
+        "batch": os.environ.get("UMBRA_THROTTLE_BATCH", "120/min"),
     },
 }
 

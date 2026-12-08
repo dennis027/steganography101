@@ -45,7 +45,7 @@ def _sniff(data: bytes, media: str) -> None:
 
 
 def submit(request: Any, data: bytes, filename: str, media: str,
-           evidence: Any = None) -> Operation:
+           evidence: Any = None, batch: Operation | None = None) -> Operation:
     """Store the suspect file, create a queued operation and dispatch the task after commit."""
     from .tasks import run_analysis
 
@@ -55,9 +55,10 @@ def submit(request: Any, data: bytes, filename: str, media: str,
         # Evidence is analysed in place: the registered original, never a copy.
         suspect = evidence.stored_file if evidence is not None else media_svc.store(
             data, role=FileRole.ORIGINAL_UPLOAD, user=user, client_filename=filename)
-        op = Operation.objects.create(kind=KINDS[media], user=user,
-                                      params={"media": media,
-                                              "detectors": ["chi_square", "rs", "spa"]})
+        params: dict[str, Any] = {"media": media, "detectors": ["chi_square", "rs", "spa"]}
+        if batch is not None:
+            params["batch_id"] = str(batch.id)
+        op = Operation.objects.create(kind=KINDS[media], user=user, params=params)
         OperationFile.objects.create(operation=op, stored_file=suspect, use=FileUse.SUSPECT)
         if evidence is not None:
             from apps.cases.models import CustodyAction

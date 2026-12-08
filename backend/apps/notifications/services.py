@@ -57,12 +57,19 @@ def operation_finished(operation_id: str) -> None:
         return
     if op.status not in (OperationStatus.SUCCEEDED, OperationStatus.FAILED):
         return
+    if op.params.get("batch_id"):
+        return  # batch members are summarised by one notification for the batch
     label = _KIND_LABEL.get(op.kind, op.kind.replace("_", " ").capitalize())
     ok = op.status == OperationStatus.SUCCEEDED
+    body = "" if ok else (op.error_code or "The job did not finish.")
+    if op.kind == "BATCH_SCAN" and ok:
+        s = op.result_summary
+        body = (f"{s.get('total', 0)} files: {s.get('flagged', 0)} flagged, "
+                f"{s.get('failed', 0)} failed.")
     try:
-        notify(op.user, f"{label} {'completed' if ok else 'failed'}",
-               body="" if ok else (op.error_code or "The job did not finish."),
-               link=f"/operations/{op.id}", category="operation",
+        notify(op.user, f"{label} {'completed' if ok else 'failed'}", body=body,
+               link=f"/analysis/batch/{op.id}" if op.kind == "BATCH_SCAN" else f"/operations/{op.id}",
+               category="operation",
                level=NotificationLevel.SUCCESS if ok else NotificationLevel.WARNING,
                dedupe_key=f"op:{op.id}")
     except Exception:  # a notification must never fail the job

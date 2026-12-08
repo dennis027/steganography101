@@ -132,3 +132,56 @@ def test_timeline_merges_records(team):
     r = lead.get(f"/api/v1/cases/{case['id']}/timeline?kinds=comment,bogus")
     assert {e["kind"] for e in r.json()["results"]} == {"comment"}
     assert team["outsider"].get(f"/api/v1/cases/{case['id']}/timeline").status_code == 404
+
+
+# ---- case export bundle ----------------------------------------------------------------------
+
+def _zip(resp):
+    import io
+    import zipfile
+
+    data = b"".join(resp.streaming_content)
+    return zipfile.ZipFile(io.BytesIO(data))
+
+
+@pytest.mark.django_db
+def test_bundle_is_self_verifying(team):
+    import hashlib
+
+    from apps.cases.models import CustodyEvent
+
+    case, lead = team["case"], team["lead"]
+    ev = _evidence(lead, case["id"], name="photo one.png")
+    lead.post(f"/api/v1/cases/{case['id']}/comments", {"body": "Bundle me"}, format="json")
+    r = lead.get(f"/api/v1/cases/{case['id']}/bundle.zip?originals=1")
+    assert r.status_code == 200 and r["Content-Type"] == "application/zip"
+    assert r["X-Umbra-Originals"] == "1"
+    z = _zip(r)
+    root = case["case_number"]
+    names = set(z.namelist())
+    assert {f"{root}/case.json", f"{root}/evidence.csv", f"{root}/custody.json",
+            f"{root}/discussion.json", f"{root}/SHA256SUMS", f"{root}/README.txt"} <= names
+    original = f"{root}/originals/{ev['evidence_number']}_photo_one.png"
+    assert hashlib.sha256(z.read(original)).hexdigest() == ev["registered_sha256"]
+    for line in z.read(f"{root}/SHA256SUMS").decode().splitlines():
+        digest, name = line.split("  ", 1)
+        assert hashlib.sha256(z.read(f"{root}/{name}")).hexdigest() == digest
+    assert CustodyEvent.objects.filter(evidence_item_id=ev["id"], action="DOWNLOADED",
+                                       notes__contains="bundle").exists()
+
+
+@pytest.mark.django_db
+def test_bundle_originals_are_members_only_and_capped(team, settings):
+    from rest_framework.test import APIClient
+
+    case, lead = team["case"], team["lead"]
+    _evidence(lead, case["id"])
+    auditor = APIClient()
+    auditor.force_authenticate(team["users"]["auditor"])
+    assert auditor.get(f"/api/v1/cases/{case['id']}/bundle.zip?originals=1").status_code == 403
+    r = auditor.get(f"/api/v1/cases/{case['id']}/bundle.zip")
+    assert r.status_code == 200
+    assert not any("/originals/" in n for n in _zip(r).namelist())
+    assert team["outsider"].get(f"/api/v1/cases/{case['id']}/bundle.zip").status_code == 404
+    settings.UMBRA_BUNDLE_MAX_BYTES = 10
+    assert lead.get(f"/api/v1/cases/{case['id']}/bundle.zip?originals=1").status_code == 413

@@ -14,6 +14,7 @@ urlpatterns = [
     path("cases/<uuid:case_id>/tasks", collab_views.CaseTasksView.as_view()),
     path("cases/<uuid:case_id>/comments", collab_views.CaseCommentsView.as_view()),
     path("cases/<uuid:case_id>/timeline", collab_views.CaseTimelineView.as_view()),
+    path("cases/<uuid:case_id>/bundle.zip", collab_views.CaseBundleView.as_view()),
     path("tasks/mine", collab_views.MyTasksView.as_view()),
     path("tasks/<uuid:task_id>", collab_views.TaskDetailView.as_view()),
     path("evidence/<uuid:evidence_id>", views.EvidenceDetailView.as_view()),

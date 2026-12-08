@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.db.models import QuerySet
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.request import Request
@@ -161,3 +162,28 @@ class CaseTimelineView(APIView):
         raw = request.query_params.get("kinds", "")
         kinds = {k for k in raw.split(",") if k in collab.TIMELINE_KINDS} or None
         return Response({"results": collab.timeline(case, kinds), "kinds": collab.TIMELINE_KINDS})
+
+
+class CaseBundleView(APIView):
+    """ZIP of the whole case record. ``?originals=1`` adds evidence originals (members only)."""
+
+    permission_classes = [CaseReaders]
+
+    def get(self, request: Request, case_id: str) -> FileResponse:
+        from apps.audit import services as audit
+
+        from .bundle import build
+
+        case = svc.get_case(request.user, case_id)
+        originals = request.query_params.get("originals") in ("1", "true")
+        fh, summary = build(request, case, originals)
+        audit.record("case.bundle", request=request, object_type="case", object_id=case.id,
+                     details={"case_number": case.case_number, "count": summary["originals"],
+                              "reason": "with originals" if originals else "records only"})
+        resp = FileResponse(fh, as_attachment=True,
+                            filename=f"{case.case_number}-bundle.zip",
+                            content_type="application/zip")
+        resp["Cache-Control"] = "private, no-store"
+        resp["X-Umbra-Originals"] = str(summary["originals"])
+        resp["Access-Control-Expose-Headers"] = "X-Umbra-Originals"
+        return resp

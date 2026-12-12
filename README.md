@@ -44,7 +44,7 @@ The engine also works standalone: `pip install -e engine && umbra --help` (PNG/B
 
 ## Deployment
 
-The frontend deploys to GitHub Pages (`.github/workflows/deploy-frontend.yml`). The API, background jobs, PostgreSQL and Redis deploy to Render from the `render.yaml` Blueprint. See [docs/deployment.md](docs/deployment.md) for the steps, costs and limits.
+The frontend deploys to GitHub Pages (`.github/workflows/deploy-frontend.yml`). The API and background jobs deploy to Render, PostgreSQL uses Neon, and Redis deploys to Render's Key Value service from the `render.yaml` Blueprint. See [Render + Neon deployment guide](docs/render-neon.md) or the [full deployment documentation](docs/deployment.md).
 
 ## Documentation
 
@@ -58,6 +58,7 @@ The frontend deploys to GitHub Pages (`.github/workflows/deploy-frontend.yml`). 
 | [Testing strategy](docs/phase-0/08-testing-strategy.md) | How correctness is established |
 | [ADRs](docs/adr/README.md) | Architecture decisions |
 | [Algorithms](docs/algorithms/) | One note per algorithm, with measured results |
+| [Render + Neon deployment](docs/render-neon.md) | Deploy the API and Redis on Render with PostgreSQL on Neon |
 
 ## Stack
 Python engine (NumPy, SciPy, Pillow, PyWavelets, cryptography, argon2-cffi) ·

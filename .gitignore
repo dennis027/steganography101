@@ -20,3 +20,5 @@ backend/staticfiles/
 ml/results/models/
 *.egg-info/
 e2e/artifacts/
+/.env.render
+env.render

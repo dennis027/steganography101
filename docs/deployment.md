@@ -1,6 +1,6 @@
-# Deploying Umbra: GitHub Pages + Render
+# Deploying Umbra: GitHub Pages + Render + Neon
 
-This guide puts the Angular frontend on GitHub Pages and the API, background jobs, PostgreSQL and Redis on Render.
+This guide puts the Angular frontend on GitHub Pages, the API and Redis on Render, and PostgreSQL on Neon.
 
 ```
 Browser ──HTTPS──▶ GitHub Pages (static Angular app)
@@ -9,8 +9,8 @@ Browser ──HTTPS──▶ GitHub Pages (static Angular app)
                                  ├─ gunicorn (API)
                                  ├─ Celery worker  ─┐ share the persistent disk
                                  ├─ Celery beat     │ /var/lib/umbra/store
-                                 ├─▶ Render PostgreSQL 16 "umbra-db"   (private)
-                                 └─▶ Render Key Value "umbra-redis"    (private)
+                                 ├─▶ Neon PostgreSQL (external)
+                                 └─▶ Render Key Value "umbra-redis" (private)
 ```
 
 The API, worker and scheduler run in **one** Render service. Evidence originals and media files live on a Render disk, and a Render disk can be attached to only one service. If the worker ran as a separate service, it could not read the files that the API stored.
@@ -21,31 +21,33 @@ The API, worker and scheduler run in **one** Render service. Evidence originals 
 |---|---|---|
 | `umbra-api` web service | Standard (2 GB RAM) | Runs the API, worker and scheduler together; image analysis needs the memory. Starter (512 MB) runs out of memory under analysis load. |
 | `umbra-store` disk | 10 GB | Evidence must survive restarts and deploys. Free web services cannot have a disk. |
-| `umbra-db` | Basic 256 MB | Free Render databases expire after 30 days. Do not keep evidence records in them. |
+| Neon PostgreSQL | Neon plan | External PostgreSQL 16-compatible database. Choose backups and retention appropriate for evidence data. |
 | `umbra-redis` | Free | Queue and cache only. Nothing in it needs to survive a restart. |
 | GitHub Pages | Free | Public repositories, or private ones on a paid GitHub plan. |
 
-Check Render's pricing page for current prices. You can change the plans in `render.yaml` or in the Render dashboard.
+Check Render and Neon pricing pages for current prices. You can change the Render plans in `render.yaml` or in the Render dashboard.
 
 ## Before you start
 
 1. Push this repository to GitHub with `main` as the default branch.
 2. Make sure `.env` is not committed (it is in `.gitignore`). Secrets for the hosted deployment are set in Render, never in the repository.
 
-## Step 1: Backend, database and Redis on Render
+## Step 1: Backend, Redis and Neon database
 
-1. In Render, choose **New > Blueprint** and select the repository. Render reads `render.yaml` and offers to create `umbra-db`, `umbra-redis` and `umbra-api`.
-2. Render asks for the values marked `sync: false`:
+1. Create a PostgreSQL database in Neon and copy its pooled connection string. Neon URLs are usually `postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require`.
+2. In Render, choose **New > Blueprint** and select the repository. Render reads `render.yaml` and offers to create `umbra-redis` and `umbra-api`.
+3. Render asks for the values marked `sync: false`:
 
    | Variable | Value |
    |---|---|
+   | `DATABASE_URL` | The complete Neon connection string, including `?sslmode=require`. Do not expose this value in Git. |
    | `UMBRA_FRONTEND_ORIGINS` | The GitHub Pages origin: `https://<github-user>.github.io`. Use the scheme and host only, with no `/repo` path and no trailing slash. With a custom domain, use that domain, for example `https://umbra.example.org`. |
    | `UMBRA_ADMIN_USERNAME` | The first administrator's username. |
    | `UMBRA_ADMIN_PASSWORD` | A strong password, at least 12 characters, that passes the password rules. It is used once, on the first start, and is never printed. |
 
-3. Apply the Blueprint. The first build takes several minutes because it installs ffmpeg, WeasyPrint and the scientific Python stack.
-4. When the service is live, open `https://<service>.onrender.com/healthz`. It should return `{"status": "ok"}`.
-5. Copy the service URL, for example `https://umbra-api.onrender.com`. Step 2 needs it.
+4. Apply the Blueprint. The first build takes several minutes because it installs ffmpeg, WeasyPrint and the scientific Python stack.
+5. When the service is live, open `https://<service>.onrender.com/healthz`. It should return `{"status": "ok"}`.
+6. Copy the service URL, for example `https://umbra-api.onrender.com`. Step 2 needs it.
 
 Every start of the service does the following, in order (see `infra/render/run.sh`):
 
@@ -111,7 +113,7 @@ The reliable fix is to put both on the same site with a custom domain:
 | Variable | Set by | Purpose |
 |---|---|---|
 | `DJANGO_SECRET_KEY` | Render (`generateValue`) | Signing key. Changing it signs everyone out. |
-| `DATABASE_URL` | Blueprint (from `umbra-db`) | PostgreSQL connection. `sslmode` in the URL is respected. |
+| `DATABASE_URL` | You | PostgreSQL connection. `sslmode` in the URL is respected. |
 | `REDIS_URL` | Blueprint (from `umbra-redis`) | Celery queue and Django cache. Set `REDIS_CACHE_URL` to separate the cache. |
 | `UMBRA_FRONTEND_ORIGINS` | You | Comma-separated frontend origins allowed by CORS and CSRF. |
 | `UMBRA_ADMIN_USERNAME` / `UMBRA_ADMIN_PASSWORD` | You | First administrator. Ignored once an administrator exists, so you can delete them afterwards. |
@@ -126,7 +128,7 @@ The other `UMBRA_*` settings, such as limits, intervals and alert thresholds, wo
 
 ## Database roles
 
-Locally, the app connects as a restricted role (`umbra_app`) that cannot change the audit log or the append-only tables. Render's database user can create that role on most plans.
+Locally, the app connects as a restricted role (`umbra_app`) that cannot change the audit log or the append-only tables. Neon database owners can create that role through the migrations if the role privileges are available.
 
 To enable it, set `UMBRA_DB_APP_USER=umbra_app` and a strong `UMBRA_DB_APP_PASSWORD` (16 characters or more), then redeploy. The start script creates the role and grants it access. If role creation is refused, the start-up log says so. Remove the two variables to go back to the owner role.
 
@@ -134,7 +136,7 @@ The append-only database triggers on the audit log, custody and comments are ins
 
 ## Backups and data
 
-- **Database:** paid Render PostgreSQL plans include daily backups and point-in-time recovery. Check the retention period for your plan.
+- **Database:** configure Neon backups and point-in-time recovery for the selected Neon plan and project retention policy.
 - **Evidence files** are on the `umbra-store` disk. Render takes daily disk snapshots. You can also download each case's export bundle with originals as an off-site copy.
 - Evidence integrity is re-checked every day by the scheduled re-verification job, and the results show in System Health.
 

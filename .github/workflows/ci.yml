@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   engine:
@@ -58,3 +59,35 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: gitleaks/gitleaks-action@v2
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+
+  neon-migrations:
+    name: Apply migrations to Neon
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+      DATABASE_URL: ${{ secrets.NEON_DATABASE_URL || secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Check migration configuration
+        run: |
+          test -n "$DATABASE_URL" || { echo "::error::Set GitHub secret NEON_DATABASE_URL (or DATABASE_URL)"; exit 1; }
+          test -n "$DJANGO_SECRET_KEY" || { echo "::error::Set GitHub secret DJANGO_SECRET_KEY"; exit 1; }
+
+      - name: Install backend dependencies
+        run: pip install "./engine[ml]" -r backend/requirements.txt
+
+      - name: Apply Django migrations
+        working-directory: backend
+        env:
+          UMBRA_DB_ROLE: owner
+        run: |
+          python manage.py migrate --noinput
+          python manage.py setup_db_roles

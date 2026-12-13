@@ -24,6 +24,7 @@ api_v1: list[URLPattern | URLResolver] = [
 ]
 
 urlpatterns = [
+    # The API service root is deliberately lightweight for platform probes and browser checks.
     path("", common_views.service_root),
     path("healthz", common_views.healthz),
     path("readyz", common_views.readyz),

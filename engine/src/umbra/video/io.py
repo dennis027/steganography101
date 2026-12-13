@@ -195,7 +195,7 @@ def load_video(data: bytes, max_pixel_frames: int = DEFAULT_MAX_PIXEL_FRAMES,
                                         limit_pixel_frames=max_pixel_frames)
         cap = min(max_frames, max_pixel_frames // (w * h))
         raw = _run(["ffmpeg", "-v", "error", "-nostdin", "-protocol_whitelist", "file",
-                    "-f", demuxer, "-i", str(src), "-map", "0:v:0", "-fps_mode", "passthrough",
+                    "-f", demuxer, "-i", str(src), "-map", "0:v:0",
                     "-frames:v", str(cap + 1), "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"])
     frame_bytes = w * h * 3
     n = len(raw) // frame_bytes

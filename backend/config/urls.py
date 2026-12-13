@@ -24,6 +24,7 @@ api_v1: list[URLPattern | URLResolver] = [
 ]
 
 urlpatterns = [
+    path("", common_views.service_root),
     path("healthz", common_views.healthz),
     path("readyz", common_views.readyz),
     path("api/v1/", include(api_v1)),

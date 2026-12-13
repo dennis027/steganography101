@@ -1,6 +1,12 @@
 import pytest
 
 
+def test_service_root(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.json()["service"] == "Umbra API"
+
+
 @pytest.mark.django_db
 def test_healthz(client):
     resp = client.get("/healthz")

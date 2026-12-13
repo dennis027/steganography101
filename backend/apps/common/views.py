@@ -8,6 +8,17 @@ from django.views.decorators.http import require_GET
 
 
 @require_GET
+def service_root(request: HttpRequest) -> JsonResponse:
+    return JsonResponse({
+        "service": "Umbra API",
+        "status": "ok",
+        "health": "/healthz",
+        "api": "/api/v1/",
+        "schema": "/api/schema/",
+    })
+
+
+@require_GET
 def healthz(request: HttpRequest) -> JsonResponse:
     return JsonResponse({"status": "ok"})
 

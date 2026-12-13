@@ -5,8 +5,15 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
+
+try:
+    from datetime import UTC
+except ImportError:  # pragma: no cover - Python 3.10 compatibility
+    from datetime import timezone
+
+    UTC = timezone.utc  # noqa: UP017 - Python 3.10 compatibility
 
 from .middleware import request_id_var
 

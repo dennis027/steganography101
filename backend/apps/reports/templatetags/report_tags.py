@@ -1,6 +1,13 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
+
+try:
+    from datetime import UTC
+except ImportError:  # pragma: no cover - Python 3.10 compatibility
+    from datetime import timezone
+
+    UTC = timezone.utc  # noqa: UP017 - Python 3.10 compatibility
 
 from django import template
 

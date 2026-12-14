@@ -1,6 +1,6 @@
-# Builds the Angular app and publishes it to GitHub Pages.
-# Setup (once): Settings > Pages > Source: "GitHub Actions";
-#               Settings > Secrets and variables > Actions > Variables: UMBRA_API_URL = https://<your-api>.onrender.com
+# Builds the Angular app and publishes it to the gh-pages branch.
+# Setup: Settings > Pages > Build and deployment > Source: Deploy from a branch > gh-pages / (root).
+# Optional repository variable UMBRA_API_URL overrides the default Render API URL.
 name: Deploy frontend to GitHub Pages
 
 on:
@@ -10,16 +10,14 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,35 +40,23 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - id: pages
-        uses: actions/configure-pages@v5
-
       - run: npm ci --no-audit --no-fund
 
       - name: Unit tests
         run: npx ng test --watch=false
 
       - name: Build
-        env:
-          BASE_PATH: ${{ steps.pages.outputs.base_path }}  # "/<repo>" for project sites, "" for custom domains
-        run: npx ng build --configuration production --base-href "${BASE_PATH}/"
+        run: npx ng build --configuration production --base-href "/steganography101/"
 
       - name: Point the app at the API
         env:
           API_URL: ${{ vars.UMBRA_API_URL || 'https://steganography101-qbxy.onrender.com' }}
-        run: |
-          python3 ../scripts/configure_pages.py dist/frontend/browser "$API_URL"
+        run: python3 ../scripts/configure_pages.py dist/frontend/browser "$API_URL"
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Publish gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: frontend/dist/frontend/browser
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: frontend/dist/frontend/browser
+          publish_branch: gh-pages
+          force_orphan: true

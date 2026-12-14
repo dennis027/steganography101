@@ -1,0 +1,1 @@
+function r(n){if(n==null)return`—`;let e=[`B`,`KB`,`MB`,`GB`],i=n,t=0;for(;i>=1024&&t<e.length-1;)i/=1024,t++;return`${i.toFixed(t===0?0:1)} ${e[t]}`}function u(n,e=12){return n?`${n.slice(0,e)}\u2026`:`—`}export{u as n,r as t};

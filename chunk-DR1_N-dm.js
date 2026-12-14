@@ -1,0 +1,1 @@
+function r(t,n){let e=URL.createObjectURL(t),o=document.createElement(`a`);o.href=e,o.download=n,o.click(),setTimeout(()=>URL.revokeObjectURL(e),1e3)}function c(t,n){let e=/filename="([^"]+)"/.exec(t??``);return e?e[1]:n}export{r as n,c as t};

@@ -1,0 +1,1 @@
+import{G as S,jt as g,pt as Zm,tn as re}from"./main-4LW53563.js";function w(t){t||(t=g(re));let i=new S(e=>{if(t.destroyed){e.next();return}return t.onDestroy(e.next.bind(e))});return e=>e.pipe(Zm(i))}export{w as t};

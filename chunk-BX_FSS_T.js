@@ -1,0 +1,1 @@
+import{B as Ps,dt as Ym,p as $m}from"./main-4LW53563.js";var l=800;var m=225;function u(t){return t.status===`SUCCEEDED`||t.status===`FAILED`||t.status===`CANCELLED`}function c(t,o,p=225,n=l){let a=0;return $m(0,n).pipe(Ps(()=>t.operation(o)),Ym(s=>!u(s)&&++a<p,!0))}export{c as t};

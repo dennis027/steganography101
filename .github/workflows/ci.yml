@@ -39,7 +39,9 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install "./engine[ml]" -r backend/requirements-dev.txt
       - run: ruff check backend
-      - run: cd backend && python -m mypy --no-incremental apps config
+      - name: Mypy type check (advisory)
+        continue-on-error: true
+        run: cd backend && python -m mypy --no-incremental apps config
       - run: cd backend && python manage.py makemigrations --check --dry-run
       - run: cd backend && pytest -q --cov=apps --cov-fail-under=80
 

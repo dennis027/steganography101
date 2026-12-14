@@ -15,6 +15,18 @@ pids=()
 stop() { kill -TERM "${pids[@]}" 2>/dev/null || true; wait || true; }
 trap 'stop; exit 0' TERM INT
 
+redis-server --bind 127.0.0.1 --port 6379 --protected-mode yes \
+  --save "" --appendonly no --dir "${UMBRA_TMP_ROOT:-/tmp/umbra}" &
+pids+=($!)
+
+for _ in $(seq 1 30); do
+  if redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG; then
+    break
+  fi
+  sleep 1
+done
+redis-cli -h 127.0.0.1 -p 6379 ping 2>/dev/null | grep -q PONG
+
 celery -A config worker -Q analysis,media,ml,celery \
   --concurrency "${UMBRA_WORKER_CONCURRENCY:-1}" --loglevel INFO \
   --max-memory-per-child "${UMBRA_WORKER_MAX_MEMORY_KB:-700000}" &

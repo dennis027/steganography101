@@ -44,7 +44,7 @@ The engine also works standalone: `pip install -e engine && umbra --help` (PNG/B
 
 ## Deployment
 
-The frontend deploys to GitHub Pages (`.github/workflows/deploy-frontend.yml`). The API and background jobs deploy to Render, PostgreSQL uses Neon, and Redis deploys to Render's Key Value service from the `render.yaml` Blueprint. See [Render + Neon deployment guide](docs/render-neon.md) or the [full deployment documentation](docs/deployment.md).
+The frontend deploys to GitHub Pages (`.github/workflows/deploy-frontend.yml`). The API, Celery worker/beat, and loopback Redis run in the Render web service, while PostgreSQL uses Neon. See [Render + Neon deployment guide](docs/render-neon.md) or the [full deployment documentation](docs/deployment.md).
 
 ## Documentation
 

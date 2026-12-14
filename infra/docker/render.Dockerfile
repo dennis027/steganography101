@@ -13,9 +13,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UMBRA_STORE_ROOT=/var/lib/umbra/store \
     UMBRA_TMP_ROOT=/tmp/umbra
 
-# libpq: Postgres; ffmpeg: video module; pango/harfbuzz/fonts: WeasyPrint reports
+# libpq: Postgres; ffmpeg: video; redis: bundled queue/cache; pango/fonts: reports
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libpq5 ffmpeg \
+ && apt-get install -y --no-install-recommends libpq5 ffmpeg redis-server \
       libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 libfontconfig1 fonts-dejavu-core \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/* \

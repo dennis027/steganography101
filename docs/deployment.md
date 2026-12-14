@@ -10,7 +10,7 @@ Browser ──HTTPS──▶ GitHub Pages (static Angular app)
                                  ├─ Celery worker  ─┐ share the persistent disk
                                  ├─ Celery beat     │ /var/lib/umbra/store
                                  ├─▶ Neon PostgreSQL (external)
-                                 └─▶ Render Key Value "umbra-redis" (private)
+                                 └─▶ Redis on loopback inside the service
 ```
 
 The API, worker and scheduler run in **one** Render service. Evidence originals and media files live on a Render disk, and a Render disk can be attached to only one service. If the worker ran as a separate service, it could not read the files that the API stored.
@@ -22,7 +22,6 @@ The API, worker and scheduler run in **one** Render service. Evidence originals 
 | `umbra-api` web service | Standard (2 GB RAM) | Runs the API, worker and scheduler together; image analysis needs the memory. Starter (512 MB) runs out of memory under analysis load. |
 | `umbra-store` disk | 10 GB | Evidence must survive restarts and deploys. Free web services cannot have a disk. |
 | Neon PostgreSQL | Neon plan | External PostgreSQL 16-compatible database. Choose backups and retention appropriate for evidence data. |
-| `umbra-redis` | Free | Queue and cache only. Nothing in it needs to survive a restart. |
 | GitHub Pages | Free | Public repositories, or private ones on a paid GitHub plan. |
 
 Check Render and Neon pricing pages for current prices. You can change the Render plans in `render.yaml` or in the Render dashboard.

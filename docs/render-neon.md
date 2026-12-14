@@ -6,7 +6,8 @@ A copy-ready environment template is also available at [`env.render`](../env.ren
 DJANGO_SETTINGS_MODULE=config.settings.prod
 DJANGO_SECRET_KEY=replace-with-a-random-secret-of-at-least-40-characters
 DATABASE_URL=postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require
-REDIS_URL=replace-with-the-umbra-redis-connection-string
+REDIS_URL=redis://127.0.0.1:6379/0
+REDIS_CACHE_URL=redis://127.0.0.1:6379/1
 UMBRA_FRONTEND_ORIGINS=https://YOUR-USERNAME.github.io
 UMBRA_PROXY_HOPS=1
 UMBRA_COOKIE_SAMESITE=None
@@ -23,7 +24,7 @@ UMBRA_SEED_DEMO_USERS=0
 
 This guide deploys Umbra with:
 
-- **Render**: API, Celery worker/beat, Redis-compatible Key Value, and persistent evidence disk
+- **Render**: API, Celery worker/beat, loopback Redis, and persistent evidence disk
 - **Neon**: external PostgreSQL database
 - **GitHub Pages**: Angular frontend
 
@@ -50,7 +51,7 @@ This guide deploys Umbra with:
    | `UMBRA_ADMIN_USERNAME` | Initial administrator username |
    | `UMBRA_ADMIN_PASSWORD` | Strong initial administrator password |
 
-4. Apply the Blueprint. Render will create `umbra-api` and `umbra-redis`.
+4. Apply the Blueprint. Render will create `umbra-api` with Redis bundled inside it.
 
 The existing `render.yaml` does not create a Render PostgreSQL database. `DATABASE_URL` must point to Neon.
 
@@ -86,7 +87,8 @@ In the deployed application:
 | `DJANGO_SETTINGS_MODULE` | Yes | Set to `config.settings.prod` |
 | `DJANGO_SECRET_KEY` | Yes | Django signing key; Render generates this |
 | `DATABASE_URL` | Yes | Neon PostgreSQL connection string |
-| `REDIS_URL` | Yes | Render Key Value connection string |
+| `REDIS_URL` | Yes | Loopback Redis broker URL (`redis://127.0.0.1:6379/0`) |
+| `REDIS_CACHE_URL` | Yes | Loopback Redis cache URL |
 | `UMBRA_FRONTEND_ORIGINS` | Yes | GitHub Pages or custom frontend origin |
 | `UMBRA_ADMIN_USERNAME` | Yes | Initial administrator username |
 | `UMBRA_ADMIN_PASSWORD` | Yes | Initial administrator password |
@@ -107,7 +109,8 @@ docker build -f infra/docker/render.Dockerfile -t umbra/render .
 docker run --rm -p 10000:10000 \
   -e DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" \
   -e DATABASE_URL='postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require' \
-  -e REDIS_URL='redis://HOST:6379/0' \
+  -e REDIS_URL='redis://127.0.0.1:6379/0' \
+  -e REDIS_CACHE_URL='redis://127.0.0.1:6379/1' \
   -e UMBRA_FRONTEND_ORIGINS='https://example.github.io' \
   umbra/render
 ```
@@ -117,7 +120,7 @@ docker run --rm -p 10000:10000 \
 - For migrations, use a Neon role with database and schema privileges.
 - Use the pooled connection string for normal application traffic.
 - Configure Neon branch, backup, retention, and point-in-time recovery features according to your evidence policy.
-- Neon is external to Render; do not confuse it with `umbra-redis` or Render disks.
+- Neon is external to Render; Redis runs locally inside the Render web service container.
 
 ## Troubleshooting
 

@@ -1,16 +1,9 @@
-# Render Blueprint: Neon PostgreSQL, Redis-compatible Key Value, and the Umbra API service.
-# Neon is external; set DATABASE_URL in Render from the Neon connection string.
-# Guide: docs/deployment.md
+# Render Blueprint: Neon PostgreSQL and the Umbra web/worker/Redis backend service.
+# Neon is external; Redis runs locally on loopback inside umbra-api.
 
 databases: []
 
 services:
-  - type: keyvalue
-    name: umbra-redis
-    plan: free
-    maxmemoryPolicy: noeviction   # Celery's queue must never be evicted
-    ipAllowList: []
-
   - type: web
     name: umbra-api
     runtime: docker
@@ -41,10 +34,9 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: umbra-redis
-          property: connectionString
+        value: redis://127.0.0.1:6379/0
+      - key: REDIS_CACHE_URL
+        value: redis://127.0.0.1:6379/1
       # The GitHub Pages origin, e.g. https://your-name.github.io (no path, no trailing slash).
       - key: UMBRA_FRONTEND_ORIGINS
         sync: false

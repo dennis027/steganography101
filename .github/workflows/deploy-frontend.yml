@@ -29,11 +29,11 @@ jobs:
 
       - name: Check configuration
         env:
-          API_URL: ${{ vars.UMBRA_API_URL }}
+          API_URL: ${{ vars.UMBRA_API_URL || 'https://steganography101-qbxy.onrender.com' }}
         run: |
           case "$API_URL" in
             https://*) ;;
-            *) echo "::error::Set the repository variable UMBRA_API_URL to the Render API URL (https://...)"; exit 1 ;;
+            *) echo "::error::API URL must use HTTPS"; exit 1 ;;
           esac
 
       - uses: actions/setup-node@v4
@@ -57,8 +57,9 @@ jobs:
 
       - name: Point the app at the API
         env:
-          API_URL: ${{ vars.UMBRA_API_URL }}
-        run: python3 ../scripts/configure_pages.py dist/frontend/browser "$API_URL"
+          API_URL: ${{ vars.UMBRA_API_URL || 'https://steganography101-qbxy.onrender.com' }}
+        run: |
+          python3 ../scripts/configure_pages.py dist/frontend/browser "$API_URL"
 
       - uses: actions/upload-pages-artifact@v3
         with:
